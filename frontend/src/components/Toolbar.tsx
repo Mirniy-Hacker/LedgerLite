@@ -1,6 +1,8 @@
 import { Button, Dropdown, Label, Popover, SearchField } from '@heroui/react'
 import { ArrowDownUp, SlidersHorizontal } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { t } from '@/i18n'
+import { shell } from '@/i18n/messages/shell'
 import { AccountMenu } from './AccountMenu'
 import { cx } from './bits'
 import { Choice } from './fields'
@@ -39,16 +41,16 @@ function FilterMenu({ filters }: { filters: Filter[] }) {
     <Popover>
       <Button
         variant="outline"
-        aria-label={active ? `Фильтры, выбрано: ${active}` : 'Фильтры'}
+        aria-label={active ? t(shell.filtersActive, { count: active }) : t(shell.filters)}
         className={cx('max-xl:px-2.5', !hidden.length && 'lg:hidden')}
       >
         <SlidersHorizontal />
-        <span className="hidden xl:inline">Фильтры</span>
+        <span className="hidden xl:inline">{t(shell.filters)}</span>
         {active ? <span className={cx(badge, 'lg:hidden')}>{active}</span> : null}
         {activeHidden ? <span className={cx(badge, 'max-lg:hidden')}>{activeHidden}</span> : null}
       </Button>
       <Popover.Content placement="bottom end" className="w-72">
-        <Popover.Dialog aria-label="Фильтры">
+        <Popover.Dialog aria-label={t(shell.filters)}>
           <div className="grid gap-4">
             {filters.map((filter) => (
               <div key={filter.id} className={cx(filter.isInline && 'lg:hidden')}>
@@ -62,7 +64,7 @@ function FilterMenu({ filters }: { filters: Filter[] }) {
               isDisabled={!active}
               onPress={() => filters.forEach((filter) => filter.value && filter.onChange(''))}
             >
-              Сбросить фильтры
+              {t(shell.resetFilters)}
             </Button>
           </div>
         </Popover.Dialog>
@@ -90,7 +92,7 @@ function SortMenu({
     <Dropdown>
       <Button
         variant="outline"
-        aria-label={`Сортировка: ${current.label}`}
+        aria-label={t(shell.sortingBy, { order: current.label })}
         className="max-xl:px-2.5"
       >
         <ArrowDownUp />
@@ -98,7 +100,7 @@ function SortMenu({
       </Button>
       <Dropdown.Popover placement="bottom end">
         <Dropdown.Menu
-          aria-label="Сортировка"
+          aria-label={t(shell.sorting)}
           selectionMode="single"
           disallowEmptySelection
           selectedKeys={[current.id]}

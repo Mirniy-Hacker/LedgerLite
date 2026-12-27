@@ -1,5 +1,7 @@
 """Who may see and do what. Every query and command starts here."""
 
+from django.utils.translation import gettext_lazy as _
+
 from crm.errors import Forbidden
 from crm.models import Client, Invoice, Payment
 
@@ -19,6 +21,6 @@ def payments_for(user):
     return queryset if user.is_owner else queryset.filter(invoice__client__manager=user)
 
 
-def require_owner(user, message="Это действие доступно только владельцу."):
+def require_owner(user, message=_("Это действие доступно только владельцу.")):
     if not user.is_owner:
         raise Forbidden(message)

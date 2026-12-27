@@ -6,8 +6,11 @@ import type { Invoice, PaymentMethod } from '@/api/types'
 import { Money } from '@/components/bits'
 import { Choice, Field, FormError, SubmitButton, useFormErrors } from '@/components/fields'
 import { QuickPick } from '@/components/Quick'
+import { t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
+import { forms } from '@/i18n/messages/forms'
 import { todayIso } from '@/lib/dates'
-import { METHODS } from '@/lib/labels'
+import { methodLabel, METHODS } from '@/lib/labels'
 import { formatMoney, fromMinor, parseAmount, toInput, toMinor } from '@/lib/money'
 import { uuid } from '@/lib/uuid'
 
@@ -39,9 +42,9 @@ export function PaymentForm({ invoice, onDone }: { invoice: Invoice; onDone: () 
   function submit(allowSimilar: boolean) {
     const invalid = errors.set({
       amount: !parsed
-        ? 'Введите сумму больше нуля, например 1500,50'
-        : rest! < 0n && `Больше остатка: ${formatMoney(invoice.balance)}`,
-      paid_on: !paidOn ? 'Укажите дату' : paidOn > todayIso() && 'Дата ещё не наступила',
+        ? t(forms.invalidPaymentAmount)
+        : rest! < 0n && t(forms.aboveBalance, { amount: formatMoney(invoice.balance) }),
+      paid_on: !paidOn ? t(forms.enterDate) : paidOn > todayIso() && t(forms.futureDate),
     })
     if (invalid || !parsed || payment.isPending || payment.isSuccess) return
     setSimilar('')
@@ -56,11 +59,11 @@ export function PaymentForm({ invoice, onDone }: { invoice: Invoice; onDone: () 
       },
       {
         onSuccess: (updated) => {
-          toast.success(`Оплата ${formatMoney(parsed)} внесена`, {
+          toast.success(t(forms.paymentRecorded, { amount: formatMoney(parsed) }), {
             description:
               updated.status === 'paid'
-                ? `Счёт № ${updated.number} оплачен полностью`
-                : `Остаток по счёту: ${formatMoney(updated.balance)}`,
+                ? t(forms.paidInFull, { number: updated.number })
+                : t(forms.invoiceBalance, { amount: formatMoney(updated.balance) }),
           })
           onDone()
         },
@@ -89,18 +92,18 @@ export function PaymentForm({ invoice, onDone }: { invoice: Invoice; onDone: () 
         <div className="min-w-0">
           <p className="truncate font-medium">{invoice.client.name}</p>
           <p className="text-muted truncate text-sm">
-            № {invoice.number} · {invoice.title}
+            {t(common.numberOf, { number: invoice.number })} · {invoice.title}
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-muted text-sm">Остаток</p>
+          <p className="text-muted text-sm">{t(common.balance)}</p>
           <Money value={invoice.balance} className="font-semibold" />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-2.5">
         <Field
-          label="Сумма оплаты"
+          label={t(forms.paymentAmount)}
           value={amount}
           onChange={edit('amount', setAmount)}
           error={errors.fields.amount}
@@ -111,19 +114,19 @@ export function PaymentForm({ invoice, onDone }: { invoice: Invoice; onDone: () 
             rest === null || rest < 0n
               ? undefined
               : rest === 0n
-                ? 'Счёт будет оплачен полностью'
-                : `После оплаты останется ${formatMoney(fromMinor(rest))}`
+                ? t(forms.willBePaid)
+                : t(forms.willRemain, { amount: formatMoney(fromMinor(rest)) })
           }
         />
         <QuickPick
           options={[
             {
-              label: 'Весь остаток',
+              label: t(forms.fullBalance),
               isActive: parsed !== null && rest === 0n,
               onPick: () => edit('amount', setAmount)(toInput(invoice.balance)),
             },
             {
-              label: 'Половина',
+              label: t(forms.half),
               isActive: parsed === half && rest !== 0n,
               onPick: () => edit('amount', setAmount)(toInput(half)),
             },
@@ -133,7 +136,7 @@ export function PaymentForm({ invoice, onDone }: { invoice: Invoice; onDone: () 
 
       <div className="grid grid-cols-2 gap-3">
         <Field
-          label="Дата"
+          label={t(common.date)}
           type="date"
           value={paidOn}
           max={todayIso()}
@@ -142,31 +145,31 @@ export function PaymentForm({ invoice, onDone }: { invoice: Invoice; onDone: () 
           required
         />
         <Choice
-          label="Способ"
+          label={t(common.method)}
           value={method}
           onChange={(value) => value && setMethod(value)}
-          options={METHODS}
+          options={METHODS.map((id) => ({ id, label: methodLabel(id) }))}
         />
       </div>
       <Field
-        label="Комментарий"
+        label={t(common.comment)}
         value={note}
         onChange={setNote}
         error={errors.fields.note}
         maxLength={500}
-        placeholder="Необязательно"
+        placeholder={t(forms.optional)}
       />
 
       {similar ? (
         <div role="alert" className="bg-warning-tone-soft text-warning-tone rounded-xl px-3.5 py-3">
           <p className="text-sm">{similar}</p>
           <Button className="mt-3" size="sm" variant="outline" onPress={() => submit(true)}>
-            Да, внести ещё одну
+            {t(forms.recordAnother)}
           </Button>
         </div>
       ) : null}
       <FormError>{errors.general}</FormError>
-      <SubmitButton request={payment}>Внести оплату</SubmitButton>
+      <SubmitButton request={payment}>{t(common.recordPayment)}</SubmitButton>
     </form>
   )
 }

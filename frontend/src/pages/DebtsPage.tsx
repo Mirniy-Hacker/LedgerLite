@@ -27,7 +27,7 @@ import { HeaderRow, quickActionSize, Row, useColumns, useRowEvents } from '@/com
 import { MoreMenu } from '@/components/Menu'
 import { Reveal } from '@/components/motion'
 import { FiguresSkeleton } from '@/components/skeletons'
-import { type SortOption, Toolbar } from '@/components/Toolbar'
+import { Toolbar } from '@/components/Toolbar'
 import { useActions } from '@/features/actions'
 import {
   type InvoiceColumn,
@@ -37,16 +37,20 @@ import {
   PayButton,
 } from '@/features/InvoiceTable'
 import { telHref, useClientMenu, useInvoiceMenu } from '@/features/menus'
-import { days, plural } from '@/lib/dates'
+import { count, getLocale, type Message, t } from '@/i18n'
+import { common, units } from '@/i18n/messages/common'
+import { debts as texts, invoiceList } from '@/i18n/messages/lists'
+import { shell } from '@/i18n/messages/shell'
+import { days } from '@/lib/dates'
 import { useManagerFilter } from '@/lib/filters'
 import { useIsWide, useParam, usePeek, useSearchParam } from '@/lib/hooks'
 import { AGING, agingOf } from '@/lib/labels'
 import { compactMoney, fromMinor, percent, toMinor } from '@/lib/money'
 
-const SORTS: SortOption[] = [
-  { id: 'age', label: 'Давность просрочки' },
-  { id: 'sum', label: 'Сумма долга' },
-  { id: 'name', label: 'Клиент, А–Я' },
+const SORTS: { id: string; label: Message }[] = [
+  { id: 'age', label: texts.sortAge },
+  { id: 'sum', label: texts.sortSum },
+  { id: 'name', label: invoiceList.clientAz },
 ]
 
 /** Narrows the report to an age and a query, and keeps each client's total honest. */
@@ -68,7 +72,7 @@ function select(rows: DebtRow[], age: AgingCode | null, query: string, sort: str
     return [{ ...row, invoices, total }]
   })
   if (sort === 'sum') found.sort((a, b) => (a.total === b.total ? 0 : a.total < b.total ? 1 : -1))
-  if (sort === 'name') found.sort((a, b) => a.client.name.localeCompare(b.client.name, 'ru'))
+  if (sort === 'name') found.sort((a, b) => a.client.name.localeCompare(b.client.name, getLocale()))
   return found.map(({ total, ...row }) => ({
     ...row,
     outstanding: fromMinor(total),
@@ -91,21 +95,21 @@ function Overview({
         <Figures
           items={[
             {
-              label: 'Общий долг',
+              label: t(texts.total),
               value: summary.outstanding,
-              note: plural(summary.clients_count, 'клиент', 'клиента', 'клиентов'),
+              note: count(summary.clients_count, units.client),
             },
             {
-              label: 'Просрочено',
+              label: t(common.overdue),
               value: summary.overdue,
               tone: 'danger',
-              note: `${share}% долга`,
+              note: t(common.shareOfDebt, { share }),
             },
             {
-              label: 'Поступило',
+              label: t(common.received),
               value: summary.received_this_month,
               tone: 'success',
-              note: 'с начала месяца',
+              note: t(texts.thisMonth),
             },
           ]}
         />
@@ -113,8 +117,8 @@ function Overview({
           <AgingBar aging={summary.aging} selected={age} />
           <div
             role="group"
-            aria-label="Показать счета по сроку просрочки"
-            className="-mx-2 mt-1.5 grid grid-cols-4 gap-x-1"
+            aria-label={t(texts.showByAge)}
+            className="-mx-1 mt-1.5 grid grid-cols-[repeat(4,auto)] @lg:-mx-2 @lg:grid-cols-4 @lg:gap-x-1"
           >
             {summary.aging.map(({ code, amount, invoices }) => (
               <button
@@ -122,10 +126,10 @@ function Overview({
                 type="button"
                 disabled={!invoices}
                 aria-pressed={age === code}
-                aria-label={`${AGING[code].label}: ${plural(invoices, 'счёт', 'счёта', 'счетов')}`}
+                aria-label={`${t(AGING[code].label)}: ${count(invoices, units.invoice)}`}
                 onClick={() => onAge(age === code ? null : code)}
                 className={cx(
-                  'min-h-11 min-w-0 rounded-lg px-1.5 py-1 text-left @lg:px-2 transition-colors disabled:opacity-50',
+                  'min-h-11 min-w-0 rounded-lg px-1 py-1 text-left @lg:px-2 transition-colors disabled:opacity-50',
                   age === code ? 'bg-accent-soft' : 'enabled:hover:bg-surface-secondary',
                   invoices > 0 && 'cursor-pointer',
                 )}
@@ -135,7 +139,7 @@ function Overview({
                     className="size-2 shrink-0 rounded-[2px] @max-lg:hidden"
                     style={{ backgroundColor: AGING[code].color }}
                   />
-                  <span className="truncate">{AGING[code].short}</span>
+                  <span className="truncate">{t(AGING[code].short)}</span>
                 </span>
                 <span className="block truncate text-sm font-medium @lg:hidden" title={amount}>
                   {compactMoney(amount)}
@@ -151,36 +155,39 @@ function Overview({
 }
 
 // Invoices hang under their client, a step to the right of its name.
-const COLUMNS: InvoiceColumn[] = [
-  {
-    id: 'name',
-    header: 'Клиент и счета',
-    size: 16,
-    isText: true,
-    cell: (invoice) => (
-      <div className="pl-7">
-        <InvoiceName invoice={invoice} heading="title" />
-      </div>
-    ),
-  },
-  {
-    ...invoiceColumns.title,
-    header: 'Клиент и счета',
-    size: 17,
-    step: 4,
-    replaces: 'name',
-    cell: (invoice) => <div className="pl-7">{invoiceColumns.title.cell(invoice)}</div>,
-  },
-  { ...invoiceColumns.number, step: 4 },
-  { ...invoiceColumns.issued, step: 4 },
-  { ...invoiceColumns.status, step: 3 },
-  invoiceColumns.due,
-  { ...invoiceColumns.dueDate, step: 5, replaces: 'due' },
-  { ...invoiceColumns.dueState, step: 5 },
-  { ...invoiceColumns.amount, step: 2 },
-  { ...invoiceColumns.paid, step: 1 },
-  invoiceColumns.balance,
-]
+function debtColumns(): InvoiceColumn[] {
+  const c = invoiceColumns()
+  return [
+    {
+      id: 'name',
+      header: t(texts.clientAndInvoices),
+      size: 16,
+      isText: true,
+      cell: (invoice) => (
+        <div className="pl-7">
+          <InvoiceName invoice={invoice} heading="title" />
+        </div>
+      ),
+    },
+    {
+      ...c.title,
+      header: t(texts.clientAndInvoices),
+      size: 17,
+      step: 4,
+      replaces: 'name',
+      cell: (invoice) => <div className="pl-7">{c.title.cell(invoice)}</div>,
+    },
+    { ...c.number, step: 4 },
+    { ...c.issued, step: 4 },
+    { ...c.status, step: 3 },
+    c.due,
+    { ...c.dueDate, step: 5, replaces: 'due' },
+    { ...c.dueState, step: 5 },
+    { ...c.amount, step: 2 },
+    { ...c.paid, step: 1 },
+    c.balance,
+  ]
+}
 
 function ClientGroup({
   row,
@@ -207,13 +214,13 @@ function ClientGroup({
   const about = [
     client.contact_person || (isSplit ? '' : client.phone),
     isSplit && client.phone,
-    showManager && `ведёт ${row.manager.name}`,
+    showManager && t(texts.managedBy, { name: row.manager.name }),
   ]
     .filter(Boolean)
     .join(' · ')
   const overdue = (
     <span className="text-muted text-xs whitespace-nowrap">
-      {oldest ? `просрочка ${days(oldest)}` : 'без просрочки'}
+      {oldest ? t(texts.overdueFor, { days: days(oldest) }) : t(texts.notOverdue)}
     </span>
   )
   // The group line fills the same columns as its invoices, so the figures line up.
@@ -223,7 +230,7 @@ function ClientGroup({
         <button
           type="button"
           aria-expanded={isOpen}
-          aria-label={`Счета клиента ${client.name}`}
+          aria-label={t(texts.invoicesOf, { client: client.name })}
           onClick={onToggle}
           className="text-muted hover:bg-default -ml-1.5 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors"
         >
@@ -271,7 +278,7 @@ function ClientGroup({
             {client.phone ? (
               <a
                 href={telHref(client.phone)}
-                aria-label={`Позвонить: ${client.name}, ${client.phone}`}
+                aria-label={t(common.callClient, { client: client.name, phone: client.phone })}
                 className="text-muted hover:bg-default hover:text-foreground grid size-8 place-items-center rounded-lg transition-colors pointer-coarse:size-11"
               >
                 <Phone className="size-4" aria-hidden />
@@ -309,12 +316,12 @@ function DebtsTable({
   isOpen: (client: number) => boolean
   onToggle: (client: number) => void
 }) {
-  const { ref, columns, colgroup } = useColumns(COLUMNS, quickActionSize)
+  const { ref, columns, colgroup } = useColumns(debtColumns(), quickActionSize)
   return (
     <Panel className="@container">
       <table
         ref={ref}
-        aria-label="Задолженности по клиентам"
+        aria-label={t(texts.byClient)}
         className="w-full table-fixed border-separate border-spacing-0 text-sm"
       >
         {colgroup}
@@ -364,11 +371,14 @@ function DebtorItem({
             {client.name}
           </PeekLink>
           <p className="text-muted truncate text-xs leading-5">
-            {plural(invoices.length, 'счёт', 'счёта', 'счетов')}
+            {count(invoices.length, units.invoice)}
             {oldest ? (
-              <span className="text-danger-tone font-medium"> · просрочка {days(oldest)}</span>
+              <span className="text-danger-tone font-medium">
+                {' '}
+                · {t(texts.overdueFor, { days: days(oldest) })}
+              </span>
             ) : (
-              ' · без просрочки'
+              ` · ${t(texts.notOverdue)}`
             )}
             {showManager ? ` · ${row.manager.name}` : ''}
           </p>
@@ -377,7 +387,7 @@ function DebtorItem({
         <button
           type="button"
           aria-expanded={isOpen}
-          aria-label={`Счета клиента ${client.name}`}
+          aria-label={t(texts.invoicesOf, { client: client.name })}
           onClick={onToggle}
           className="text-muted grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg"
         >
@@ -396,7 +406,7 @@ function DebtorItem({
                 className="text-accent flex h-11 items-center gap-2 px-4 text-sm font-medium"
               >
                 <Phone className="size-4" aria-hidden />
-                Позвонить {client.phone}
+                {t(texts.callNumber, { phone: client.phone })}
               </a>
             </li>
           ) : null}
@@ -435,19 +445,19 @@ export function DebtsPage() {
   return (
     <>
       <Toolbar
-        title="Задолженности"
-        search={{ label: 'Клиент, телефон или счёт', ...search }}
+        title={t(shell.debts)}
+        search={{ label: t(texts.search), ...search }}
         filters={[
           {
             id: 'age',
-            label: 'Давность долга',
+            label: t(texts.debtAge),
             value: age ?? '',
             onChange: setAge,
             options: [
-              { id: '', label: 'Любая давность' },
+              { id: '', label: t(texts.anyAge) },
               ...Object.entries(AGING).map(([id, { label }]) => ({
                 id,
-                label,
+                label: t(label),
               })),
             ],
             isInline: true,
@@ -457,14 +467,14 @@ export function DebtsPage() {
         sorting={{
           value: sort,
           onChange: (value) => setSort(value === SORTS[0].id ? '' : value),
-          options: SORTS,
+          options: SORTS.map(({ id, label }) => ({ id, label: t(label) })),
         }}
       >
         <Button
           isIconOnly
           variant="outline"
           isDisabled={!rows.length}
-          aria-label={allClosed ? 'Развернуть всех клиентов' : 'Свернуть всех клиентов'}
+          aria-label={t(allClosed ? texts.expandAll : texts.collapseAll)}
           onPress={() =>
             setFlipped(allClosed ? new Set() : new Set(rows.map((row) => row.client.id)))
           }
@@ -473,7 +483,7 @@ export function DebtsPage() {
         </Button>
         <Button onPress={() => createInvoice()}>
           <Plus />
-          Новый счёт
+          {t(common.newInvoice)}
         </Button>
       </Toolbar>
 
@@ -495,13 +505,9 @@ export function DebtsPage() {
             <Panel>
               <EmptyNote
                 icon={CircleCheckBig}
-                title={search.value ? 'Ничего не нашлось' : 'Долгов нет'}
+                title={t(search.value ? common.nothingFound : texts.empty)}
               >
-                {search.value
-                  ? 'Проверьте запрос или сбросьте фильтры.'
-                  : age
-                    ? 'В этой группе не осталось неоплаченных счетов.'
-                    : 'Все выставленные счета оплачены.'}
+                {t(search.value ? texts.checkSearch : age ? texts.emptyAge : texts.allPaid)}
               </EmptyNote>
             </Panel>
           ) : isWide ? (

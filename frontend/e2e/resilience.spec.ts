@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { api, expectNoCutControls, expectNoSidewaysScroll, panel, prepareInvoice, signIn } from './helpers'
 
 test('a payment entered offline fails visibly and is never sent later', async ({ page }) => {
-  await signIn(page, 'manager')
+  await signIn(page, 'manager', 'ru')
   const invoice = await prepareInvoice(page, { amount: '1000.00', due: 10 })
   await page.goto(`/invoices/${invoice.id}`)
   await page.getByRole('main').getByRole('button', { name: 'Внести оплату' }).click()
@@ -21,7 +21,7 @@ test('a payment entered offline fails visibly and is never sent later', async ({
 })
 
 test('a lost response does not duplicate an invoice', async ({ page }) => {
-  await signIn(page, 'manager')
+  await signIn(page, 'manager', 'ru')
   const { client } = await prepareInvoice(page, { amount: '10.00', due: 10 })
   await page.goto(`/clients/${client.id}`)
   await page.getByRole('main').getByRole('button', { name: 'Новый счёт' }).click()
@@ -44,7 +44,7 @@ test('a lost response does not duplicate an invoice', async ({ page }) => {
 })
 
 test('editing one field keeps a colleague’s change to another', async ({ page }) => {
-  await signIn(page, 'manager')
+  await signIn(page, 'manager', 'ru')
   const invoice = await prepareInvoice(page, { amount: '1000.00', due: 10 })
   await page.goto(`/invoices/${invoice.id}`)
   await page.getByRole('button', { name: 'Действия со счётом' }).click()
@@ -57,7 +57,7 @@ test('editing one field keeps a colleague’s change to another', async ({ page 
 })
 
 test('Back closes an open form and stays on the page', async ({ page }) => {
-  await signIn(page, 'manager')
+  await signIn(page, 'manager', 'ru')
   await prepareInvoice(page, { amount: '100.00', due: 10 })
   await page.goto('/invoices')
   await page.getByRole('main').getByRole('link').first().click()
@@ -78,7 +78,7 @@ test('Back closes an open form and stays on the page', async ({ page }) => {
 test('the owner can change their mind about the client; errors are scrolled into view', async ({
   page,
 }) => {
-  await signIn(page, 'owner')
+  await signIn(page, 'owner', 'ru')
   await page.setViewportSize({ width: 375, height: 553 })
   const all = (await api(page, 'GET', '/clients?page_size=100')).body.results
   const first = all.find((c: any) => c.manager.name.startsWith('Ирина'))
@@ -100,7 +100,7 @@ test('the owner can change their mind about the client; errors are scrolled into
 
 for (const width of [320, 768, 900]) {
   test(`every screen fits ${width}px`, async ({ page }) => {
-    await signIn(page, 'owner')
+    await signIn(page, 'owner', 'ru')
     await page.setViewportSize({ width, height: 800 })
     for (const path of ['/overview', '/debts', '/invoices', '/invoices/1', '/clients', '/clients/1']) {
       await page.goto(path)
@@ -112,7 +112,7 @@ for (const width of [320, 768, 900]) {
 }
 
 test('the actions of a new invoice stay inside its card on every phone', async ({ page }) => {
-  await signIn(page, 'owner')
+  await signIn(page, 'owner', 'ru')
   const { body } = await api(page, 'GET', '/invoices?state=issued')
   const { id } = body.results[0]
   for (const width of [320, 360, 375, 393, 430]) {

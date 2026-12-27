@@ -8,7 +8,10 @@ import { cx, LiveMoney, Money, PeekLink, StatusChip } from '@/components/bits'
 import type { CardTab } from '@/components/CardTabs'
 import { MoreMenu } from '@/components/Menu'
 import type { QuickControls } from '@/components/QuickFrame'
-import { dueHint, formatDate, formatMoment, plural } from '@/lib/dates'
+import { count, rich, t } from '@/i18n'
+import { common, units } from '@/i18n/messages/common'
+import { invoiceCard } from '@/i18n/messages/invoice'
+import { dueHint, formatDate, formatMoment } from '@/lib/dates'
 import { EVENTS, methodLabel, STATUS } from '@/lib/labels'
 import { formatMoney, fromMinor, percent, toMinor } from '@/lib/money'
 import { useActions } from './actions'
@@ -75,7 +78,7 @@ export function PaidBar({ invoice, className }: { invoice: InvoiceDetail; classN
   return (
     <div
       role="progressbar"
-      aria-label="Оплачено"
+      aria-label={t(common.paid)}
       aria-valuenow={Math.round(share)}
       aria-valuemin={0}
       aria-valuemax={100}
@@ -120,7 +123,9 @@ export function InvoiceHead({
         {invoice.title}
       </Heading>
       <p className="mt-0.5 flex items-center gap-1.5 text-sm">
-        <span className="text-muted shrink-0">Счёт № {invoice.number}</span>
+        <span className="text-muted shrink-0">
+          {t(common.invoiceNumber, { number: invoice.number })}
+        </span>
         <span className="text-muted" aria-hidden>
           ·
         </span>
@@ -134,7 +139,7 @@ export function InvoiceHead({
         {phone ? (
           <a
             href={telHref(phone)}
-            aria-label={`Позвонить: ${invoice.client.name}, ${phone}`}
+            aria-label={t(common.callClient, { client: invoice.client.name, phone })}
             title={phone}
             className="text-accent hover:bg-accent-soft -my-2 grid size-8 shrink-0 place-items-center rounded-lg transition-colors pointer-coarse:size-11"
           >
@@ -144,9 +149,13 @@ export function InvoiceHead({
       </p>
       <div className="bg-surface-secondary mt-3 rounded-xl px-3.5 py-3">
         <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0">
+          <div className="shrink-0">
             <p className="text-muted text-[0.8125rem]">
-              {isOpen ? 'Осталось' : isRefunded ? 'Возврат оформлен на' : 'Остаток'}
+              {isOpen
+                ? t(invoiceCard.left)
+                : isRefunded
+                  ? t(invoiceCard.refundedOn)
+                  : t(common.balance)}
             </p>
             {isOpen || isRefunded ? (
               <LiveMoney
@@ -155,12 +164,12 @@ export function InvoiceHead({
               />
             ) : (
               <p className="text-success-tone text-lg leading-snug font-semibold">
-                Оплачено полностью
+                {t(invoiceCard.paidInFull)}
               </p>
             )}
           </div>
-          <div className="shrink-0 text-right text-[0.8125rem]">
-            <p className="text-muted">Срок {formatDate(invoice.due_on)}</p>
+          <div className="min-w-0 text-right text-[0.8125rem]">
+            <p className="text-muted">{t(invoiceCard.due, { date: formatDate(invoice.due_on) })}</p>
             {isOpen ? (
               <p
                 className={cx(
@@ -176,11 +185,12 @@ export function InvoiceHead({
         <PaidBar invoice={invoice} className="mt-2.5 h-1.5 rounded-full" />
         <p className="text-muted mt-1.5 flex justify-between gap-3 text-xs">
           <span>
-            Оплачено <Money value={invoice.paid_amount} /> из <Money value={invoice.amount} />
+            {rich(invoiceCard.paidOf, {
+              paid: <Money value={invoice.paid_amount} />,
+              amount: <Money value={invoice.amount} />,
+            })}
           </span>
-          {payments ? (
-            <span className="shrink-0">{plural(payments, 'платёж', 'платежа', 'платежей')}</span>
-          ) : null}
+          {payments ? <span className="shrink-0">{count(payments, units.payment)}</span> : null}
         </p>
       </div>
     </>
@@ -194,12 +204,12 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail }) {
     <>
       <Button onPress={() => pay(invoice)}>
         <HandCoins />
-        Внести оплату
+        {t(common.recordPayment)}
       </Button>
       {invoice.status === 'issued' ? (
         <Button variant="outline" isPending={isChanging} onPress={() => markSent(invoice)}>
           {isChanging ? <Spinner size="sm" color="current" /> : <Send />}
-          Отметить отправку
+          {t(invoiceCard.markSent)}
         </Button>
       ) : null}
     </>
@@ -220,11 +230,7 @@ export function balancesAfter(invoice: InvoiceDetail) {
 }
 
 export function NoPayments() {
-  return (
-    <p className="text-muted px-4 pt-1 pb-4 text-sm md:px-5">
-      Оплат ещё не было. Принимайте их частями: остаток и статус пересчитаются сами.
-    </p>
-  )
+  return <p className="text-muted px-4 pt-1 pb-4 text-sm md:px-5">{t(invoiceCard.noPayments)}</p>
 }
 
 function PaymentItems({ invoice }: { invoice: InvoiceDetail }) {
@@ -251,7 +257,10 @@ function PaymentItems({ invoice }: { invoice: InvoiceDetail }) {
               </p>
               {isVoided ? (
                 <p className="text-danger-tone text-xs">
-                  Аннулирована: {payment.void_reason} ({payment.voided_by})
+                  {t(invoiceCard.voided, {
+                    reason: payment.void_reason,
+                    author: payment.voided_by ?? '',
+                  })}
                 </p>
               ) : null}
             </div>
@@ -263,11 +272,9 @@ function PaymentItems({ invoice }: { invoice: InvoiceDetail }) {
               {rest === undefined ? null : (
                 <p className="text-muted text-xs">
                   {toMinor(rest) === 0n ? (
-                    <span className="text-success-tone">счёт закрыт</span>
+                    <span className="text-success-tone">{t(invoiceCard.invoiceClosed)}</span>
                   ) : (
-                    <>
-                      остаток <Money value={rest} />
-                    </>
+                    rich(invoiceCard.restOf, { balance: <Money value={rest} /> })
                   )}
                 </p>
               )}
@@ -279,7 +286,7 @@ function PaymentItems({ invoice }: { invoice: InvoiceDetail }) {
                 isIconOnly
                 variant="ghost"
                 className="text-muted hover:text-danger-tone"
-                aria-label={`Аннулировать оплату ${formatMoney(payment.amount)}`}
+                aria-label={t(invoiceCard.voidPayment, { amount: formatMoney(payment.amount) })}
                 onPress={() => voidPayment(payment)}
               >
                 <Ban />
@@ -315,15 +322,15 @@ export function ClientFacts({ invoice }: { invoice: InvoiceDetail }) {
           />
         </div>
         <dl className="border-separator content-start grid gap-1.5 @max-xl:mt-3 @max-xl:border-t @max-xl:pt-3 @xl:border-l @xl:pl-8">
-          <Line label="Весь долг клиента">
+          <Line label={t(invoiceCard.clientDebt)}>
             {client ? <Money value={client.outstanding} /> : '…'}
           </Line>
           {client && toMinor(client.overdue) > 0n ? (
-            <Line label="Из него просрочено">
+            <Line label={t(invoiceCard.ofItOverdue)}>
               <Money value={client.overdue} className="text-danger-tone" />
             </Line>
           ) : null}
-          {isOwner ? <Line label="Менеджер">{invoice.manager.name}</Line> : null}
+          {isOwner ? <Line label={t(common.manager)}>{invoice.manager.name}</Line> : null}
         </dl>
       </div>
     </div>
@@ -347,7 +354,7 @@ function ClientTab({ invoice }: { invoice: InvoiceDetail }) {
       <ClientFacts invoice={invoice} />
       {others.length ? (
         <section className="border-separator border-t">
-          <h3 className="px-4 pt-3 text-sm font-semibold md:px-5">Другие неоплаченные счета</h3>
+          <h3 className="px-4 pt-3 text-sm font-semibold md:px-5">{t(invoiceCard.otherUnpaid)}</h3>
           <ul className="divide-separator divide-y">
             {others.slice(0, 5).map((row) => (
               <InvoiceListItem key={row.id} invoice={row} heading="title" />
@@ -363,7 +370,7 @@ function eventDetails(event: InvoiceEvent) {
   const parts = []
   if (event.amount) parts.push(formatMoney(event.amount))
   if (event.from_status && event.from_status !== event.to_status) {
-    parts.push(`${STATUS[event.from_status].label} → ${STATUS[event.to_status].label}`)
+    parts.push(`${t(STATUS[event.from_status].label)} → ${t(STATUS[event.to_status].label)}`)
   }
   return parts.join(' · ')
 }
@@ -380,7 +387,7 @@ export function History({ events }: { events: InvoiceEvent[] }) {
               className="bg-surface border-accent absolute top-1.5 -left-[1.28rem] size-2 rounded-full border-2"
             />
             <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span className="font-medium">{EVENTS[event.kind]}</span>
+              <span className="font-medium">{t(EVENTS[event.kind])}</span>
               <span className="text-muted text-xs">{formatMoment(event.created_at)}</span>
             </p>
             {details ? <p>{details}</p> : null}
@@ -396,13 +403,13 @@ export function History({ events }: { events: InvoiceEvent[] }) {
 export const invoiceTabs = (invoice: InvoiceDetail): CardTab[] => [
   {
     id: 'payments',
-    label: 'Оплаты',
+    label: t(common.payments),
     content: <PaymentItems invoice={invoice} />,
   },
-  { id: 'client', label: 'Клиент', content: <ClientTab invoice={invoice} /> },
+  { id: 'client', label: t(common.client), content: <ClientTab invoice={invoice} /> },
   {
     id: 'history',
-    label: 'История',
+    label: t(common.history),
     content: <History events={invoice.events} />,
   },
 ]

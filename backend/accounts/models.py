@@ -1,11 +1,12 @@
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class Role(models.TextChoices):
-    MANAGER = "manager", "Менеджер"
-    OWNER = "owner", "Владелец"
+    MANAGER = "manager", _("Менеджер")
+    OWNER = "owner", _("Владелец")
 
 
 class UserManager(DjangoUserManager):
@@ -16,7 +17,7 @@ class UserManager(DjangoUserManager):
 
 class User(AbstractUser):
     # New accounts get the least privileged role unless told otherwise.
-    role = models.CharField("роль", max_length=16, choices=Role.choices, default=Role.MANAGER)
+    role = models.CharField(_("роль"), max_length=16, choices=Role.choices, default=Role.MANAGER)
 
     objects = UserManager()
 

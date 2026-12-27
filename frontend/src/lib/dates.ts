@@ -1,3 +1,6 @@
+import { count, perLanguage, t } from '@/i18n'
+import { dates, units } from '@/i18n/messages/common'
+
 /** Dates from the API are plain calendar days (YYYY-MM-DD), never instants. */
 
 function fromIso(iso: string) {
@@ -21,48 +24,42 @@ export function addDays(iso: string, days: number) {
 export const daysBetween = (from: string, to: string) =>
   Math.round((fromIso(to).getTime() - fromIso(from).getTime()) / 86_400_000)
 
-const short = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' })
-const moment = new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-})
+const dateFormat = (options: Intl.DateTimeFormatOptions) =>
+  perLanguage((locale) => new Intl.DateTimeFormat(locale, options))
+
+const short = dateFormat({ day: 'numeric', month: 'short' })
+const moment = dateFormat({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const monthShort = dateFormat({ month: 'short' })
+const monthLong = dateFormat({ month: 'long', year: 'numeric' })
 
 export function formatDate(iso: string) {
   const date = fromIso(iso)
   const year = date.getFullYear()
-  return year === new Date().getFullYear() ? short.format(date) : `${short.format(date)} ${year}`
+  return year === new Date().getFullYear()
+    ? short().format(date)
+    : `${short().format(date)} ${year}`
 }
 
-export const formatMoment = (instant: string) => moment.format(new Date(instant))
+export const formatMoment = (instant: string) => moment().format(new Date(instant))
+export const formatMonth = (iso: string) => monthShort().format(fromIso(iso)).replace('.', '')
+/** Without the "р." or "г." that Ukrainian and Russian put after the year. */
+export const formatMonthLong = (iso: string) =>
+  monthLong()
+    .format(fromIso(iso))
+    .replace(/\s\S\.$/, '')
 
-const rules = new Intl.PluralRules('ru-RU')
+export const days = (value: number) => count(value, units.day)
 
-export function plural(count: number, one: string, few: string, many: string) {
-  const form = rules.select(count)
-  return `${count} ${form === 'one' ? one : form === 'few' ? few : many}`
-}
-
-export const days = (count: number) => plural(count, 'день', 'дня', 'дней')
-
-export function dueLabel(dueOn: string, daysOverdue: number) {
-  if (daysOverdue > 0) return `Просрочен на ${days(daysOverdue)}`
+function due(dueOn: string, daysOverdue: number, later: (left: number) => string) {
+  if (daysOverdue > 0) return t(dates.overdueBy, { days: days(daysOverdue) })
   const left = daysBetween(todayIso(), dueOn)
-  if (left === 0) return 'Срок сегодня'
-  if (left === 1) return 'Срок завтра'
-  return `До ${formatDate(dueOn)}`
+  if (left <= 0) return t(dates.dueToday)
+  return left === 1 ? t(dates.dueTomorrow) : later(left)
 }
 
-const monthShort = new Intl.DateTimeFormat('ru-RU', { month: 'short' })
-const monthLong = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' })
-
-export const formatMonth = (iso: string) => monthShort.format(fromIso(iso)).replace('.', '')
-export const formatMonthLong = (iso: string) => monthLong.format(fromIso(iso)).replace(' г.', '')
+export const dueLabel = (dueOn: string, daysOverdue: number) =>
+  due(dueOn, daysOverdue, () => t(dates.dueBy, { date: formatDate(dueOn) }))
 
 /** The second line under a due date. */
-export function dueHint(dueOn: string, daysOverdue: number) {
-  if (daysOverdue > 0) return `Просрочен на ${days(daysOverdue)}`
-  const left = daysBetween(todayIso(), dueOn)
-  return left <= 0 ? 'Срок сегодня' : left === 1 ? 'Срок завтра' : `через ${days(left)}`
-}
+export const dueHint = (dueOn: string, daysOverdue: number) =>
+  due(dueOn, daysOverdue, (left) => t(dates.dueIn, { days: days(left) }))

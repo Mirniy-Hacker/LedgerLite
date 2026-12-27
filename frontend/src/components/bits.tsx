@@ -5,6 +5,9 @@ import { type ReactNode, useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router'
 import { ApiError } from '@/api/http'
 import type { Invoice, InvoiceStatus } from '@/api/types'
+import { t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
+import { shell } from '@/i18n/messages/shell'
 import { dueLabel } from '@/lib/dates'
 import { type PeekKind, peekSearch } from '@/lib/hooks'
 import { STATUS } from '@/lib/labels'
@@ -61,7 +64,7 @@ export function StatusChip({ status }: { status: InvoiceStatus }) {
       )}
     >
       <span className="size-1.5 rounded-full bg-current opacity-70" aria-hidden />
-      {label}
+      {t(label)}
     </span>
   )
 }
@@ -217,14 +220,14 @@ export function LoadError({ error, retry }: { error: unknown; retry: () => void 
   return (
     <EmptyNote
       icon={CloudOff}
-      title="Не удалось загрузить"
+      title={t(shell.loadFailed)}
       action={
         <Button variant="secondary" onPress={retry}>
-          Повторить
+          {t(shell.retry)}
         </Button>
       }
     >
-      {error instanceof ApiError ? error.message : 'Повторите попытку.'}
+      {error instanceof ApiError ? error.message : t(shell.tryAgain)}
     </EmptyNote>
   )
 }
@@ -233,21 +236,21 @@ export function NotFoundNote() {
   return (
     <EmptyNote
       icon={FileQuestion}
-      title="Здесь ничего нет"
+      title={t(shell.notFound)}
       action={
         <Link to="/overview" className="text-accent font-medium underline underline-offset-4">
-          К обзору
+          {t(shell.toOverview)}
         </Link>
       }
     >
-      Запись удалена, перемещена или недоступна вашей учётной записи.
+      {t(shell.notFoundNote)}
     </EmptyNote>
   )
 }
 
 export function RowsSkeleton({ rows = 5 }: { rows?: number }) {
   return (
-    <div aria-busy="true" aria-label="Загрузка" className="divide-separator divide-y">
+    <div aria-busy="true" aria-label={t(common.loading)} className="divide-separator divide-y">
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className="flex items-center justify-between gap-6 px-4 py-3 md:px-5">
           <div className="grid flex-1 gap-2">

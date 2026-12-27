@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
+import type { Language } from '../src/i18n'
 
 export type Role = 'manager' | 'owner'
 
@@ -12,12 +13,22 @@ export function password(role: Role) {
 
 export const authFile = (role: Role) => `test-results/.auth/${role}.json`
 
+/** The app starts in Ukrainian, so a test says which language it reads the screen in. A later
+ *  choice made in the interface is left alone. */
+export const chooseLanguage = (page: Page, language: Language) =>
+  page.addInitScript((id) => {
+    if (!localStorage.getItem('language')) localStorage.setItem('language', id)
+  }, language)
+
+const OVERVIEW: Record<Language, string> = { uk: 'Огляд', en: 'Overview', ru: 'Обзор' }
+
 /** Continues the session saved by auth.setup.ts. */
-export async function signIn(page: Page, role: Role) {
+export async function signIn(page: Page, role: Role, language: Language) {
   const { cookies } = JSON.parse(readFileSync(authFile(role), 'utf8'))
   await page.context().addCookies(cookies)
+  await chooseLanguage(page, language)
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Обзор' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: OVERVIEW[language] })).toBeVisible()
 }
 
 /** Calls the API directly with the page's session, the way an attacker with a login would. */
@@ -61,6 +72,29 @@ export async function expectNoCutControls(page: Page) {
       .map((element) => element.getAttribute('aria-label') ?? element.textContent),
   )
   expect(cut, `${page.url()} at ${page.viewportSize()!.width}px`).toEqual([])
+}
+
+/** Text wider than its box lies over its neighbour. Text cut with "…" is fine. */
+export async function expectNoSpilledText(page: Page) {
+  const spilled = await page.evaluate(() => {
+    const found: string[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    const range = document.createRange()
+    while (walker.nextNode()) {
+      const text = walker.currentNode
+      let box = text.parentElement!
+      if (!text.textContent?.trim() || !box.closest('main, [role="dialog"]')) continue
+      if (box.closest('.sr-only, svg') || !box.checkVisibility()) continue
+      while (getComputedStyle(box).display === 'inline') box = box.parentElement!
+      if (getComputedStyle(box).overflowX !== 'visible') continue
+      range.selectNodeContents(text)
+      if (range.getBoundingClientRect().right > box.getBoundingClientRect().right + 1) {
+        found.push(text.textContent)
+      }
+    }
+    return found
+  })
+  expect(spilled, `${page.url()} at ${page.viewportSize()!.width}px`).toEqual([])
 }
 
 /** The panel with a client or an invoice opened over the current screen. */

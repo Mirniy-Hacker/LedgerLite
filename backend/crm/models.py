@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 ZERO = Decimal("0.00")
 
@@ -33,11 +34,11 @@ class Client(models.Model):
 
 
 class InvoiceStatus(models.TextChoices):
-    ISSUED = "issued", "Выставлен"
-    AWAITING = "awaiting", "Ждём оплаты"
-    PARTIAL = "partial", "Частично оплачен"
-    PAID = "paid", "Оплачен"
-    REFUNDED = "refunded", "Возврат"
+    ISSUED = "issued", _("Выставлен")
+    AWAITING = "awaiting", _("Ждём оплаты")
+    PARTIAL = "partial", _("Частично оплачен")
+    PAID = "paid", _("Оплачен")
+    REFUNDED = "refunded", _("Возврат")
 
 
 # Invoices in these statuses still have money to collect.
@@ -107,10 +108,10 @@ class Invoice(models.Model):
 
 
 class PaymentMethod(models.TextChoices):
-    TRANSFER = "transfer", "Банковский перевод"
-    CARD = "card", "Карта"
-    CASH = "cash", "Наличные"
-    OTHER = "other", "Другое"
+    TRANSFER = "transfer", _("Банковский перевод")
+    CARD = "card", _("Карта")
+    CASH = "cash", _("Наличные")
+    OTHER = "other", _("Другое")
 
 
 class Payment(models.Model):
@@ -150,14 +151,14 @@ class Payment(models.Model):
 
 
 class EventKind(models.TextChoices):
-    CREATED = "created", "Счёт создан"
-    UPDATED = "updated", "Счёт изменён"
-    STATUS_CHANGED = "status_changed", "Статус изменён"
-    PAYMENT_ADDED = "payment_added", "Оплата внесена"
-    PAYMENT_VOIDED = "payment_voided", "Оплата аннулирована"
-    REFUNDED = "refunded", "Оформлен возврат"
-    REFUND_CANCELLED = "refund_cancelled", "Возврат отменён"
-    MANAGER_CHANGED = "manager_changed", "Сменился ответственный"
+    CREATED = "created", _("Счёт создан")
+    UPDATED = "updated", _("Счёт изменён")
+    STATUS_CHANGED = "status_changed", _("Статус изменён")
+    PAYMENT_ADDED = "payment_added", _("Оплата внесена")
+    PAYMENT_VOIDED = "payment_voided", _("Оплата аннулирована")
+    REFUNDED = "refunded", _("Оформлен возврат")
+    REFUND_CANCELLED = "refund_cancelled", _("Возврат отменён")
+    MANAGER_CHANGED = "manager_changed", _("Сменился ответственный")
 
 
 class InvoiceEvent(models.Model):

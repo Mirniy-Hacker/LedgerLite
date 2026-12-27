@@ -17,6 +17,9 @@ import { useSession } from '@/api/queries'
 import type { Client, ClientBrief, Invoice } from '@/api/types'
 import type { RowMenu } from '@/components/DataTable'
 import { entries } from '@/components/Menu'
+import { t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
+import { actions as texts } from '@/i18n/messages/forms'
 import { usePeek } from '@/lib/hooks'
 import { useActions } from './actions'
 
@@ -25,12 +28,12 @@ export const isOpenInvoice = (invoice: Invoice) =>
 
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
 
-async function copy(text: string, message = `Скопировано: ${text}`) {
+async function copy(text: string, message = t(texts.copied, { text })) {
   try {
     await navigator.clipboard.writeText(text)
     toast.success(message)
   } catch {
-    toast.danger('Не удалось скопировать')
+    toast.danger(t(texts.copyFailed))
   }
 }
 
@@ -38,7 +41,7 @@ async function copy(text: string, message = `Скопировано: ${text}`) {
 export const copyContacts = (client: Client) =>
   copy(
     [client.name, client.contact_person, client.phone, client.email].filter(Boolean).join('\n'),
-    'Контакты скопированы',
+    t(texts.contactsCopied),
   )
 
 /** One list of operations per record, whatever opens it: ⋮, right click or the card itself. */
@@ -52,62 +55,64 @@ export function useInvoiceMenu({ inCard = false } = {}) {
     const isRefunded = invoice.status === 'refunded'
     const hasPayments = invoice.status === 'partial' || invoice.status === 'paid'
     return {
-      label: inCard ? 'Действия со счётом' : `Действия со счётом № ${invoice.number}`,
+      label: inCard
+        ? t(texts.invoiceActions)
+        : t(texts.invoiceActionsFor, { number: invoice.number }),
       items: entries(
         !inCard &&
           isOpenInvoice(invoice) && {
             id: 'pay',
-            label: 'Внести оплату',
+            label: t(common.recordPayment),
             icon: HandCoins,
             run: () => actions.pay(invoice),
           },
         !inCard && {
           id: 'open',
-          label: 'Посмотреть счёт',
+          label: t(texts.viewInvoice),
           icon: Eye,
           run: () => peek.open('invoice', invoice.id),
         },
         !inCard && {
           id: 'client',
-          label: 'Посмотреть клиента',
+          label: t(common.viewClient),
           icon: UserRound,
           run: () => peek.open('client', invoice.client.id),
         },
         !isRefunded && {
           id: 'edit',
-          label: 'Изменить счёт',
+          label: t(common.editInvoice),
           icon: Pencil,
           run: () => actions.editInvoice(invoice),
         },
         !inCard &&
           invoice.status === 'issued' && {
             id: 'sent',
-            label: 'Отправлен, ждём оплаты',
+            label: t(texts.sentAwaiting),
             icon: Send,
             run: () => actions.markSent(invoice),
           },
         invoice.status === 'awaiting' && {
           id: 'issued',
-          label: 'Вернуть в «Выставлен»',
+          label: t(texts.backToIssued),
           icon: Undo2,
           run: () => actions.markIssued(invoice),
         },
         {
           id: 'copy',
-          label: 'Скопировать номер',
+          label: t(texts.copyNumber),
           icon: Copy,
           run: () => void copy(invoice.number),
         },
         !inCard && {
           id: 'page',
-          label: 'Открыть страницу счёта',
+          label: t(texts.openInvoicePage),
           icon: Maximize2,
           run: () => void navigate(`/invoices/${invoice.id}`),
         },
         isOwner &&
           hasPayments && {
             id: 'refund',
-            label: 'Оформить возврат',
+            label: t(common.recordRefund),
             icon: RotateCcw,
             danger: true,
             run: () => actions.refund(invoice),
@@ -115,7 +120,7 @@ export function useInvoiceMenu({ inCard = false } = {}) {
         isOwner &&
           isRefunded && {
             id: 'cancel',
-            label: 'Отменить возврат',
+            label: t(texts.cancelRefund),
             icon: Undo2,
             run: () => actions.cancelRefund(invoice),
           },
@@ -133,42 +138,42 @@ export function useClientMenu({ inCard = false } = {}) {
   return (client: ClientBrief & Partial<Client>): RowMenu => {
     const whole = client.manager && client.created_at ? (client as Client) : null
     return {
-      label: inCard ? 'Действия с клиентом' : `Действия с клиентом ${client.name}`,
+      label: inCard ? t(texts.clientActions) : t(texts.clientActionsFor, { name: client.name }),
       items: entries(
         !inCard && {
           id: 'open',
-          label: 'Посмотреть клиента',
+          label: t(common.viewClient),
           icon: Eye,
           run: () => peek.open('client', client.id),
         },
         !inCard &&
           whole && {
             id: 'invoice',
-            label: 'Новый счёт',
+            label: t(common.newInvoice),
             icon: FilePlus2,
             run: () => actions.createInvoice(whole),
           },
         whole && {
           id: 'edit',
-          label: 'Изменить клиента',
+          label: t(common.editClient),
           icon: Pencil,
           run: () => actions.editClient(whole),
         },
         client.phone && {
           id: 'call',
-          label: 'Позвонить',
+          label: t(common.call),
           icon: Phone,
           run: () => window.location.assign(telHref(client.phone)),
         },
         client.phone && {
           id: 'copy',
-          label: 'Скопировать телефон',
+          label: t(texts.copyPhone),
           icon: Copy,
           run: () => void copy(client.phone),
         },
         !inCard && {
           id: 'page',
-          label: 'Открыть страницу клиента',
+          label: t(texts.openClientPage),
           icon: Maximize2,
           run: () => void navigate(`/clients/${client.id}`),
         },

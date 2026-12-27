@@ -9,7 +9,10 @@ import { AgingBar, AgingRows, MonthsChart, MonthsLegend } from '@/components/cha
 import { MoreMenu } from '@/components/Menu'
 import { MoreButton } from '@/components/MoreButton'
 import type { QuickControls } from '@/components/QuickFrame'
-import { formatDate, plural, toIso } from '@/lib/dates'
+import { count, t } from '@/i18n'
+import { clients as texts } from '@/i18n/messages/clients'
+import { common, units } from '@/i18n/messages/common'
+import { formatDate, toIso } from '@/lib/dates'
 import { percent, toMinor } from '@/lib/money'
 import { useActions } from './actions'
 import { InvoiceListItem } from './InvoiceTable'
@@ -31,7 +34,7 @@ export function ClientHead({
       <div className="flex min-h-9 items-center gap-2">
         {leading}
         <span className="text-muted min-w-0 truncate text-sm">
-          {client.contact_person || 'Клиент'}
+          {client.contact_person || t(common.client)}
         </span>
         <div className="-mr-2 ml-auto flex shrink-0 items-center">
           <MoreMenu {...menu} />
@@ -43,16 +46,16 @@ export function ClientHead({
       </Heading>
       <dl className="bg-surface-secondary mt-3 grid grid-cols-2 gap-3 rounded-xl px-3.5 py-3">
         <div className="min-w-0">
-          <dt className="text-muted text-[0.8125rem]">Долг</dt>
+          <dt className="text-muted text-[0.8125rem]">{t(common.debt)}</dt>
           <dd className="text-xl leading-tight font-semibold tracking-tight">
             <LiveMoney value={client.outstanding} />
           </dd>
           <dd className="text-muted mt-0.5 text-xs">
-            {plural(client.open_invoices_count, 'открытый счёт', 'открытых счёта', 'открытых счетов')}
+            {count(client.open_invoices_count, units.openInvoice)}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-muted text-[0.8125rem]">Просрочено</dt>
+          <dt className="text-muted text-[0.8125rem]">{t(common.overdue)}</dt>
           <dd
             className={cx(
               'text-xl leading-tight font-semibold tracking-tight',
@@ -63,8 +66,10 @@ export function ClientHead({
           </dd>
           <dd className="text-muted mt-0.5 text-xs">
             {hasOverdue
-              ? `${Math.round(percent(client.overdue, client.outstanding))}% долга`
-              : 'всё в срок'}
+              ? t(common.shareOfDebt, {
+                  share: Math.round(percent(client.overdue, client.outstanding)),
+                })
+              : t(texts.nothingOverdue)}
           </dd>
         </div>
       </dl>
@@ -78,16 +83,16 @@ export function ClientActions({ client }: { client: Client }) {
     <>
       <Button onPress={() => createInvoice(client)}>
         <Plus />
-        Новый счёт
+        {t(common.newInvoice)}
       </Button>
       {client.phone ? (
         <Button
           variant="outline"
-          aria-label={`Позвонить: ${client.phone}`}
+          aria-label={t(texts.callPhone, { phone: client.phone })}
           onPress={() => window.location.assign(telHref(client.phone))}
         >
           <Phone />
-          Позвонить
+          {t(texts.call)}
         </Button>
       ) : null}
     </>
@@ -104,7 +109,7 @@ function InvoicesTab({ client }: { client: Client }) {
   const closed = client.invoices_count - open
 
   if (!client.invoices_count) {
-    return <p className="text-muted px-4 pt-1 pb-4 text-sm md:px-5">Счетов пока нет.</p>
+    return <p className="text-muted px-4 pt-1 pb-4 text-sm md:px-5">{t(common.noInvoicesYet)}</p>
   }
   if (query.isPending) return <RowsSkeleton rows={3} />
   if (query.isError && !query.data) {
@@ -123,7 +128,7 @@ function InvoicesTab({ client }: { client: Client }) {
           onClick={() => setShowsAll(true)}
           className="text-accent border-separator hover:bg-surface-secondary h-11 w-full cursor-pointer border-t text-sm font-medium transition-colors"
         >
-          Показать закрытые: {closed}
+          {t(texts.showClosed, { closed })}
         </button>
       ) : null}
       <MoreButton query={query} />
@@ -156,7 +161,7 @@ function FactsTab({ client }: { client: Client }) {
     <div className="grid gap-3 px-4 pt-1 pb-4 text-sm md:px-5">
       {year && toMinor(client.outstanding) > 0n ? (
         <div className="border-separator border-b pb-2">
-          <p className="text-muted mb-2 text-[0.8125rem]">Долг по срокам</p>
+          <p className="text-muted mb-2 text-[0.8125rem]">{t(common.debtByAge)}</p>
           <AgingBar aging={year.aging} />
           <AgingRows
             aging={year.aging.filter((row) => row.invoices)}
@@ -165,18 +170,16 @@ function FactsTab({ client }: { client: Client }) {
         </div>
       ) : null}
       <Contacts person={client.contact_person} phone={client.phone} email={client.email} />
-      {client.note ? (
-        <p className="text-neutral-tone whitespace-pre-line">{client.note}</p>
-      ) : null}
+      {client.note ? <p className="text-neutral-tone whitespace-pre-line">{client.note}</p> : null}
       <dl className="grid gap-1.5">
-        {isOwner ? <Line label="Менеджер">{client.manager.name}</Line> : null}
-        <Line label="Клиент с">{formatDate(toIso(new Date(client.created_at)))}</Line>
+        {isOwner ? <Line label={t(common.manager)}>{client.manager.name}</Line> : null}
+        <Line label={t(common.clientSince)}>{formatDate(toIso(new Date(client.created_at)))}</Line>
         {year ? (
           <>
-            <Line label="Выставлено за год">
+            <Line label={t(common.issuedInYear)}>
               <Money value={year.issued.amount} />
             </Line>
-            <Line label="Поступило за год">
+            <Line label={t(common.receivedInYear)}>
               <Money value={year.received.amount} />
             </Line>
           </>
@@ -189,14 +192,14 @@ function FactsTab({ client }: { client: Client }) {
 export const clientTabs = (client: Client, { hasChart = false } = {}): CardTab[] => [
   {
     id: 'invoices',
-    label: 'Счета',
+    label: t(common.invoices),
     count: client.invoices_count,
     content: <InvoicesTab client={client} />,
   },
   {
     id: 'payments',
-    label: 'Оплаты',
+    label: t(common.payments),
     content: <PaymentsTab client={client} hasChart={hasChart} />,
   },
-  { id: 'facts', label: 'Сведения', content: <FactsTab client={client} /> },
+  { id: 'facts', label: t(common.details), content: <FactsTab client={client} /> },
 ]

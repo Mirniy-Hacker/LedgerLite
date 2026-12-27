@@ -1,0 +1,222 @@
+# English texts of the LedgerLite API and admin.
+msgid ""
+msgstr ""
+"Project-Id-Version: LedgerLite\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Пользователи"
+msgstr "Users"
+
+msgid "Не удалось подтвердить запрос. Обновите страницу и повторите."
+msgstr "The request could not be verified. Refresh the page and try again."
+
+msgid "Менеджер"
+msgstr "Manager"
+
+msgid "Владелец"
+msgstr "Owner"
+
+msgid "роль"
+msgstr "role"
+
+msgid "Неверный логин или пароль."
+msgstr "Wrong username or password."
+
+msgid "Слишком много попыток. Подождите минуту."
+msgstr "Too many attempts. Wait a minute."
+
+msgid "This field is required."
+msgstr "This field is required."
+
+msgid "This field may not be null."
+msgstr "This field cannot be blank."
+
+msgid "Not a valid string."
+msgstr "Text is expected."
+
+msgid "Must be a valid UUID."
+msgstr "Must be a valid UUID."
+
+msgid "Must be a valid boolean."
+msgstr "Must be true or false."
+
+#, python-brace-format
+msgid "Date has wrong format. Use one of these formats instead: {format}."
+msgstr "Wrong date format. Use this one: {format}."
+
+msgid "Request was throttled."
+msgstr "Too many attempts."
+
+#, python-brace-format
+msgid "Expected available in {wait} second."
+msgstr "Try again in {wait} second."
+
+#, python-brace-format
+msgid "Expected available in {wait} seconds."
+msgstr "Try again in {wait} seconds."
+
+msgid "Это действие доступно только владельцу."
+msgstr "Only the owner can do this."
+
+msgid "Некорректное значение."
+msgstr "Invalid value."
+
+msgid "Проверьте заполнение полей."
+msgstr "Check the fields."
+
+msgid "Запись не найдена или недоступна."
+msgstr "The record does not exist or is not available to you."
+
+msgid "Недостаточно прав."
+msgstr "You do not have permission to do this."
+
+msgid "Выставлен"
+msgstr "Issued"
+
+msgid "Ждём оплаты"
+msgstr "Awaiting payment"
+
+msgid "Частично оплачен"
+msgstr "Partially paid"
+
+msgid "Оплачен"
+msgstr "Paid"
+
+msgid "Возврат"
+msgstr "Refunded"
+
+msgid "Банковский перевод"
+msgstr "Bank transfer"
+
+msgid "Карта"
+msgstr "Card"
+
+msgid "Наличные"
+msgstr "Cash"
+
+msgid "Другое"
+msgstr "Other"
+
+msgid "Счёт создан"
+msgstr "Invoice created"
+
+msgid "Счёт изменён"
+msgstr "Invoice edited"
+
+msgid "Статус изменён"
+msgstr "Status changed"
+
+msgid "Оплата внесена"
+msgstr "Payment recorded"
+
+msgid "Оплата аннулирована"
+msgstr "Payment voided"
+
+msgid "Оформлен возврат"
+msgstr "Refund recorded"
+
+msgid "Возврат отменён"
+msgstr "Refund cancelled"
+
+msgid "Сменился ответственный"
+msgstr "Manager changed"
+
+msgid "Это поле нельзя изменить."
+msgstr "This field cannot be changed."
+
+msgid "Телефон может содержать только цифры и знаки + ( ) -"
+msgstr "A phone number may contain only digits and the signs + ( ) -"
+
+msgid "По счёту оформлен возврат. Изменения и оплаты недоступны."
+msgstr "This invoice has been refunded. It can no longer be edited or paid."
+
+msgid "Назначать другого ответственного может только владелец."
+msgstr "Only the owner can assign another responsible manager."
+
+msgid "Выберите ответственного."
+msgstr "Select the responsible manager."
+
+msgid "Такого менеджера нет."
+msgstr "Manager not found."
+
+msgid "Срок оплаты не может быть раньше даты счёта."
+msgstr "The due date cannot be earlier than the invoice date."
+
+msgid "Клиент не найден."
+msgstr "Client not found."
+
+#, python-format
+msgid "Клиента ведёт %(name)s. Чтобы сменить ответственного, передайте клиента другому менеджеру."
+msgstr "The client’s responsible manager is %(name)s. To change that, hand the client over to another manager."
+
+msgid "Счёт уже создан с другими данными. Обновите страницу."
+msgstr "The invoice has already been created with different details. Refresh the page."
+
+msgid "Эта операция уже выполнена."
+msgstr "This operation has already been completed."
+
+#, python-format
+msgid "Сумма не может быть меньше уже оплаченной: %(amount)s."
+msgstr "The amount cannot be less than what is already paid: %(amount)s."
+
+msgid "Оформить возврат может только владелец."
+msgstr "Only the owner can record a refund."
+
+msgid "Этот статус ставится автоматически по внесённым оплатам."
+msgstr "This status is set automatically from the recorded payments."
+
+msgid "По счёту есть оплаты: статус ведётся автоматически."
+msgstr "This invoice has payments, so its status is set automatically."
+
+msgid "По счёту нет оплат, возвращать нечего."
+msgstr "This invoice has no payments, so there is nothing to refund."
+
+msgid "Укажите причину возврата."
+msgstr "Enter the reason for the refund."
+
+msgid "Отменить возврат может только владелец."
+msgstr "Only the owner can cancel a refund."
+
+msgid "По счёту нет оформленного возврата."
+msgstr "This invoice has no refund."
+
+msgid "Эта операция уже выполнена с другими данными. Обновите страницу."
+msgstr "This operation has already been completed with different details. Refresh the page."
+
+msgid "Сумма должна быть больше нуля."
+msgstr "The amount must be greater than zero."
+
+msgid "Дата оплаты ещё не наступила."
+msgstr "The payment date is in the future."
+
+msgid "Счёт уже полностью оплачен."
+msgstr "This invoice is already paid in full."
+
+#, python-format
+msgid "Больше остатка по счёту: %(amount)s."
+msgstr "More than the invoice balance: %(amount)s."
+
+msgid "Оплата на такую же сумму и дату уже внесена. Внести ещё одну?"
+msgstr "A payment with the same amount and date is already recorded. Record another one?"
+
+msgid "Эта оплата уже аннулирована."
+msgstr "This payment has already been voided."
+
+msgid "Укажите причину."
+msgstr "Enter the reason."
+
+msgid "назначение обновлено"
+msgstr "description updated"
+
+msgid "сумма"
+msgstr "amount"
+
+msgid "дата счёта"
+msgstr "invoice date"
+
+msgid "срок оплаты"
+msgstr "due date"

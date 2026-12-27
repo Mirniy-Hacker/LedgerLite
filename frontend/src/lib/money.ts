@@ -1,42 +1,48 @@
 import { queryClient } from '@/api/queries'
 import type { Session } from '@/api/types'
+import { getLanguage, getLocale, perLanguage } from '@/i18n'
 
 /** Amounts are decimal strings; arithmetic is done in integer minor units (BigInt). */
 
 const formatters = new Map<string, Intl.NumberFormat>()
 
-export function formatMoney(value: string, { cents = 'auto' as 'auto' | 'always' } = {}) {
+/** The language decides how an amount is written, never in which currency it is. */
+function formatter(cents: boolean) {
   const currency = queryClient.getQueryData<Session>(['session'])?.currency ?? 'UAH'
-  const whole = cents === 'auto' && toMinor(value) % 100n === 0n
-  const key = `${currency}:${whole}`
-  let formatter = formatters.get(key)
-  if (!formatter) {
-    formatter = new Intl.NumberFormat('ru-RU', {
+  const locale = getLocale()
+  const key = `${locale}:${currency}:${cents}`
+  let made = formatters.get(key)
+  if (!made) {
+    made = new Intl.NumberFormat(locale, {
       style: 'currency',
       currency,
       currencyDisplay: 'narrowSymbol',
-      minimumFractionDigits: whole ? 0 : 2,
+      minimumFractionDigits: cents ? 2 : 0,
       maximumFractionDigits: 2,
     })
-    formatters.set(key, formatter)
+    formatters.set(key, made)
   }
-  // Intl accepts decimal strings and keeps every digit.
-  return formatter.format(value as Intl.StringNumericLiteral)
+  return made
 }
 
-const fraction = /^(.*?)(,\d{2})?(\u00a0\D+)$/
+export const formatMoney = (value: string) =>
+  // Intl accepts decimal strings and keeps every digit.
+  formatter(toMinor(value) % 100n !== 0n).format(value as Intl.StringNumericLiteral)
 
 /** Kopecks always shown, split off so that tables can align them and tone them down. */
 export function moneyParts(value: string): [whole: string, rest: string] {
-  const text = formatMoney(value, { cents: 'always' })
-  const match = fraction.exec(text)
-  return match ? [match[1], `${match[2] ?? ''}${match[3]}`] : [text, '']
+  const parts = formatter(true).formatToParts(value as Intl.StringNumericLiteral)
+  const text = (some: Intl.NumberFormatPart[]) => some.map((part) => part.value).join('')
+  const split = parts.findIndex((part) => part.type === 'decimal')
+  return split < 0 ? [text(parts), ''] : [text(parts.slice(0, split)), text(parts.slice(split))]
 }
 
-const compact = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 })
-export const formatCompact = (value: number) => compact.format(value)
+const compact = perLanguage(
+  (locale) => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }),
+)
+export const formatCompact = (value: number) => compact().format(value)
 
-/** "486,5 тыс." for tight places; the exact figure is always one tap away. */
+/** "486.5K" for tight places; the exact figure is always one tap away. */
 export const compactMoney = (value: string) => formatCompact(Number(toMinor(value)) / 100)
 
 export function toMinor(value: string): bigint {
@@ -48,19 +54,31 @@ export function fromMinor(value: bigint): string {
   return `${value / 100n}.${String(value % 100n).padStart(2, '0')}`
 }
 
-/** "12 500,5" -> "12500.50"; null when it is not a positive amount of money. */
+/** English writes 12,500.50 where Ukrainian and Russian write 12 500,50. */
+const isEnglish = () => getLanguage() === 'en'
+
+/**
+ * "12 500,5" -> "12500.50"; null when it is not a positive amount of money. A comma is a
+ * decimal sign, and in English also a separator when exactly three digits follow each one,
+ * which no amount with kopecks can look like. "0,500" is a slip, not five hundred.
+ */
 export function parseAmount(input: string): string | null {
-  const cleaned = input.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')
+  const compacted = input.replace(/[\s\u00a0\u202f]/g, '')
+  const cleaned =
+    isEnglish() && /^[1-9]\d{0,2}(,\d{3})+(\.\d{1,2})?$/.test(compacted)
+      ? compacted.replaceAll(',', '')
+      : compacted.replace(',', '.')
   if (!/^\d{1,10}(\.\d{1,2})?$/.test(cleaned)) return null
   const minor = toMinor(cleaned)
   return minor > 0n ? fromMinor(minor) : null
 }
 
-/** "12500.50" -> "12 500,50", for putting a value into an input. */
+/** "12500.50" -> "12 500,50" or "12,500.50", for putting a value into an input. */
 export function toInput(value: string): string {
   const [whole, fraction] = fromMinor(toMinor(value)).split('.')
-  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, '\u00a0')
-  return fraction === '00' ? grouped : `${grouped},${fraction}`
+  const [group, decimal] = isEnglish() ? [',', '.'] : ['\u00a0', ',']
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, group)
+  return fraction === '00' ? grouped : `${grouped}${decimal}${fraction}`
 }
 
 export function percent(part: string, total: string): number {

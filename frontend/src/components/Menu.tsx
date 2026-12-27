@@ -1,6 +1,8 @@
 import { Button, Dropdown, Label } from '@heroui/react'
 import { EllipsisVertical, type LucideIcon } from 'lucide-react'
 import { createContext, type MouseEvent, type ReactNode, use, useCallback, useState } from 'react'
+import { t } from '@/i18n'
+import { shell } from '@/i18n/messages/shell'
 
 export interface MenuEntry {
   id: string
@@ -97,11 +99,11 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
         <Button
           excludeFromTabOrder
           aria-hidden
-          aria-label={menu.label || 'Меню'}
+          aria-label={menu.label || t(shell.menu)}
           className="pointer-events-none fixed size-px min-h-0! min-w-0! p-0 opacity-0"
           style={{ left: menu.x, top: menu.y }}
         />
-        <MenuPopover label={menu.label || 'Меню'} items={menu.items} placement="bottom start" />
+        <MenuPopover label={menu.label || t(shell.menu)} items={menu.items} placement="bottom start" />
       </Dropdown>
     </ContextMenuContext>
   )

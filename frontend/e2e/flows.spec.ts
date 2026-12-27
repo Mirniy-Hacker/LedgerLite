@@ -14,7 +14,7 @@ import {
 const money = (text: string) => new RegExp(text.replaceAll(' ', '\\s'))
 
 test('client, invoice, partial payments up to fully paid', async ({ page }) => {
-  await signIn(page, 'manager')
+  await signIn(page, 'manager', 'ru')
 
   const name = unique('E2E Компания')
   await page.getByRole('button', { name: 'Создать' }).filter({ visible: true }).click()
@@ -61,7 +61,7 @@ test('client, invoice, partial payments up to fully paid', async ({ page }) => {
 })
 
 test('a double tap records one payment, a similar one asks first', async ({ page }) => {
-  await signIn(page, 'manager')
+  await signIn(page, 'manager', 'ru')
   const invoice = await prepareInvoice(page, { amount: '900.00', due: 10 })
   await page.goto(`/invoices/${invoice.id}`)
 
@@ -81,7 +81,7 @@ test('a double tap records one payment, a similar one asks first', async ({ page
 })
 
 test('overdue days and a payment straight from the debts screen', async ({ page }) => {
-  await signIn(page, 'manager')
+  await signIn(page, 'manager', 'ru')
   const invoice = await prepareInvoice(page, { amount: '700.00', due: -5 })
   await page.goto('/debts')
   const row = line(page, `№ ${invoice.number}`)
@@ -93,7 +93,7 @@ test('overdue days and a payment straight from the debts screen', async ({ page 
 
 test('refund: refused to a manager everywhere, done by the owner', async ({ browser }) => {
   const [managerPage, ownerPage] = await Promise.all([browser.newPage(), browser.newPage()])
-  await Promise.all([signIn(managerPage, 'manager'), signIn(ownerPage, 'owner')])
+  await Promise.all([signIn(managerPage, 'manager', 'ru'), signIn(ownerPage, 'owner', 'ru')])
   const invoice = await prepareInvoice(managerPage, { amount: '500.00', due: -3 })
   const paid = await api(managerPage, 'POST', `/invoices/${invoice.id}/payments`, {
     amount: '200.00',
@@ -121,4 +121,16 @@ test('refund: refused to a manager everywhere, done by the owner', async ({ brow
   const debts = await api(ownerPage, 'GET', '/debts')
   const ids = debts.body.clients.flatMap((row: any) => row.invoices.map((i: any) => i.id))
   expect(ids).not.toContain(invoice.id)
+})
+
+test('the history of an invoice changes language together with the screen', async ({ page }) => {
+  await signIn(page, 'manager', 'uk')
+  const invoice = await prepareInvoice(page, { amount: '1000.00', due: 10 })
+  await api(page, 'PATCH', `/invoices/${invoice.id}`, { amount: '1500.00' })
+  await page.setViewportSize({ width: 1280, height: 860 })
+  await page.goto(`/invoices/${invoice.id}`)
+  await expect(page.getByText(money('сума: 1 000,00 → 1 500,00'))).toBeVisible()
+  await page.getByRole('button', { name: /Менеджер/ }).filter({ visible: true }).click()
+  await page.getByRole('menuitemradio', { name: 'English' }).click()
+  await expect(page.getByText('amount: 1,000.00 → 1,500.00')).toBeVisible()
 })

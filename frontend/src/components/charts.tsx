@@ -1,14 +1,17 @@
 import { motion } from 'motion/react'
 import { type ReactNode, useId } from 'react'
 import type { Aging, AgingCode, MonthTotals } from '@/api/types'
-import { daysBetween, formatDate, formatMonth, formatMonthLong, plural } from '@/lib/dates'
+import { count, rich, t } from '@/i18n'
+import { common, units as nouns } from '@/i18n/messages/common'
+import { overview } from '@/i18n/messages/overview'
+import { daysBetween, formatDate, formatMonth, formatMonthLong } from '@/lib/dates'
 import { AGING } from '@/lib/labels'
 import { formatCompact, percent, toMinor } from '@/lib/money'
 import { cx, Money } from './bits'
 
 const SERIES = [
-  { id: 'issued', label: 'Выставлено', color: 'var(--chart-issued)' },
-  { id: 'received', label: 'Поступило', color: 'var(--chart-received)' },
+  { id: 'issued', label: common.issued, color: 'var(--chart-issued)' },
+  { id: 'received', label: common.received, color: 'var(--chart-received)' },
 ] as const
 
 /** Round axis steps: 1, 2, 2.5 or 5 times a power of ten. */
@@ -30,7 +33,7 @@ export function MonthsLegend() {
       {SERIES.map(({ id, label, color }) => (
         <li key={id} className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-[3px]" style={{ backgroundColor: color }} aria-hidden />
-          {label}
+          {t(label)}
         </li>
       ))}
     </ul>
@@ -69,11 +72,7 @@ export function MonthsChart({ months, className }: { months: MonthTotals[]; clas
             style={{ bottom: `${(tick / top) * 100}%` }}
           />
         ))}
-        <div
-          role="group"
-          aria-label="Выставлено и поступило по месяцам"
-          className="absolute inset-0 flex"
-        >
+        <div role="group" aria-label={t(overview.byMonth)} className="absolute inset-0 flex">
           {months.map((row, index) => {
             const highest = Math.max(units(row.issued), units(row.received)) / top
             const third = index / months.length
@@ -81,7 +80,11 @@ export function MonthsChart({ months, className }: { months: MonthTotals[]; clas
               <button
                 key={row.month}
                 type="button"
-                aria-label={`${formatMonthLong(row.month)}: выставлено ${row.issued}, поступило ${row.received}`}
+                aria-label={t(overview.monthTotals, {
+                  month: formatMonthLong(row.month),
+                  issued: row.issued,
+                  received: row.received,
+                })}
                 className="group hover:bg-surface-secondary/70 focus-visible:bg-surface-secondary relative flex min-w-0 flex-1 items-end justify-center gap-0.5 rounded-t-lg transition-colors"
               >
                 {SERIES.map(({ id, color }) => (
@@ -108,7 +111,7 @@ export function MonthsChart({ months, className }: { months: MonthTotals[]; clas
                   {SERIES.map(({ id, label, color }) => (
                     <span key={id} className="flex items-center gap-1.5 leading-5">
                       <span className="size-2 rounded-[2px]" style={{ backgroundColor: color }} />
-                      <span className="text-muted">{label}</span>
+                      <span className="text-muted">{t(label)}</span>
                       <Money value={row[id]} className="ml-auto pl-3 font-medium" />
                     </span>
                   ))}
@@ -243,7 +246,7 @@ export function PayoffChart({
           <span
             className={cx('text-neutral-tone absolute top-0 text-xs whitespace-nowrap', dueSide)}
           >
-            срок {formatDate(dueOn)}
+            {t(overview.dueOn, { date: formatDate(dueOn) })}
           </span>
         </span>
         {steps.map(({ id: payment, date, amount: paid, left }) => {
@@ -252,7 +255,7 @@ export function PayoffChart({
             <button
               key={payment}
               type="button"
-              aria-label={`${formatDate(date)}: оплачено ${paid}, осталось ${left}`}
+              aria-label={t(overview.payoffStep, { date: formatDate(date), paid, left })}
               className="group absolute grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full"
               style={{ left: `${at}%`, top: `${y(left)}%` }}
             >
@@ -264,10 +267,10 @@ export function PayoffChart({
                 )}
               >
                 <span className="block font-medium">{formatDate(date)}</span>
-                <span className="text-muted">Оплачено </span>
+                <span className="text-muted">{t(common.paid)} </span>
                 <Money value={paid} className="font-medium" />
                 <span className="text-muted block">
-                  осталось <Money value={left} />
+                  {rich(overview.left, { amount: <Money value={left} /> })}
                 </span>
               </span>
             </button>
@@ -276,7 +279,7 @@ export function PayoffChart({
       </div>
       <div className="text-muted col-start-2 flex justify-between pt-2 text-xs" aria-hidden>
         <span>{formatDate(start)}</span>
-        <span>{isToday && end === until ? 'сегодня' : formatDate(end)}</span>
+        <span>{isToday && end === until ? t(overview.today) : formatDate(end)}</span>
       </div>
     </div>
   )
@@ -334,11 +337,11 @@ export function AgingRows({
               aria-hidden
             />
             <span className="min-w-0 flex-1 truncate">
-              <span className="@max-2xs:hidden">{AGING[code].label}</span>
-              <span className="@2xs:hidden">{AGING[code].short}</span>
+              <span className="@max-2xs:hidden">{t(AGING[code].label)}</span>
+              <span className="@2xs:hidden">{t(AGING[code].short)}</span>
               {invoices ? (
                 <span className="text-muted ml-2 text-xs @max-xs:hidden">
-                  {plural(invoices, 'счёт', 'счёта', 'счетов')}
+                  {count(invoices, nouns.invoice)}
                 </span>
               ) : null}
             </span>

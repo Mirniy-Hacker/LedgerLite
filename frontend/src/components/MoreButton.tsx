@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+import { shell } from '@/i18n/messages/shell'
 import { Button, Spinner } from '@heroui/react'
 
 export function MoreButton({
@@ -14,7 +16,7 @@ export function MoreButton({
         onPress={() => query.fetchNextPage()}
       >
         {query.isFetchingNextPage ? <Spinner size="sm" color="current" /> : null}
-        {query.isFetchingNextPage ? 'Загружаем…' : 'Показать ещё'}
+        {query.isFetchingNextPage ? t(shell.loadingMore) : t(shell.showMore)}
       </Button>
     </div>
   )

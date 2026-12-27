@@ -1,356 +1,294 @@
-# LedgerLite: руководство по демонстрации
+**English** · [Українська](DEMO_GUIDE.uk.md)
 
-Рабочая версия: https://ledgerlite-hy4b.onrender.com/
+# LedgerLite: user guide
 
-Логины: `manager` (менеджер Анна Коваленко) и `owner` (владелец Сергей Мельник). Паролей в репозитории нет, они заданы в настройках Render.
+Live demo: https://ledgerlite-hy4b.onrender.com/ · [About the project](README.md)
 
-**Содержание**
+**Contents**
 
-1. [Что это за продукт](#1-что-это-за-продукт)
-2. [Сценарий показа за 3–5 минут](#2-сценарий-показа-за-35-минут)
-3. [Разделы, кнопки, фильтры и меню](#3-разделы-кнопки-фильтры-и-меню)
-4. [Роли: менеджер и владелец](#4-роли-менеджер-и-владелец)
-5. [Как считаются деньги](#5-как-считаются-деньги)
-6. [Полный рабочий сценарий: от клиента до возврата](#6-полный-рабочий-сценарий-от-клиента-до-возврата)
-7. [Что это даёт в ежедневной работе](#7-что-это-даёт-в-ежедневной-работе)
-8. [Архитектура, безопасность, защита денег](#8-архитектура-безопасность-защита-денег)
-9. [15 вероятных вопросов и ответы](#9-15-вероятных-вопросов-и-ответы)
-10. [Кто что сделал и чего здесь нет](#10-кто-что-сделал-и-чего-здесь-нет)
-
----
-
-## 1. Что это за продукт
-
-LedgerLite — небольшая CRM для команды, которая выставляет клиентам счета и получает оплату частями. Она отвечает на три вопроса: **кто должен, сколько и как давно**.
-
-Менеджер ведёт своих клиентов, выставляет счета и вносит оплаты. Остаток, статус и просрочка считаются сами. Владелец видит всю команду, сравнивает менеджеров и оформляет возвраты.
-
-Одной фразой: «Вместо таблицы, где остаток правят руками, система сама считает долг из внесённых платежей и хранит историю каждого действия».
+1. [What LedgerLite is](#1-what-ledgerlite-is)
+2. [Signing in and roles](#2-signing-in-and-roles)
+3. [Languages](#3-languages)
+4. [Finding your way around](#4-finding-your-way-around)
+5. [Overview](#5-overview)
+6. [Debts](#6-debts)
+7. [Invoices](#7-invoices)
+8. [Clients](#8-clients)
+9. [Forms](#9-forms)
+10. [Invoice statuses](#10-invoice-statuses)
+11. [How the figures are calculated](#11-how-the-figures-are-calculated)
+12. [Walkthrough: from a new client to a refund](#12-walkthrough-from-a-new-client-to-a-refund)
+13. [Limitations](#13-limitations)
+14. [Troubleshooting](#14-troubleshooting)
 
 ---
 
-## 2. Сценарий показа за 3–5 минут
+## 1. What LedgerLite is
 
-### Подготовка
+LedgerLite is a small CRM for a team that invoices clients and is paid in parts. It shows who owes money, how much, and for how long.
 
-- **Откройте сайт за пару минут до показа.** На бесплатном тарифе Render сервер засыпает после 15 минут без посетителей и просыпается около минуты. Пока он спит, вместо заставки LedgerLite видна страница Render или пустая вкладка.
-- Войдите заранее в двух окнах: обычном (`manager`) и приватном (`owner`). Так не придётся вводить пароли при зрителях.
-- Созданное на показе останется в базе: удаления клиентов и счетов в интерфейсе нет. Как вернуть исходные данные, описано в [конце раздела](#вернуть-демоданные).
+A manager looks after their own clients, issues invoices and records payments. The balance, the status and the overdue days are calculated automatically. The owner sees the whole team, compares managers and records refunds.
 
-### Ход показа
-
-| Время | Окно | Что делаете | Что говорите |
-|---|---|---|---|
-| 0:00–0:30 | менеджер | **Обзор** | «Менеджер открывает систему и видит только своё: сколько выставил, сколько пришло, кто задерживает. Всё на одном экране». |
-| 0:30–1:00 | менеджер | **Задолженности** → нажмите на срок «60+ дн.» | «Долг разложен по давности. Начинаю с самых старых: из строки можно позвонить или сразу внести оплату». |
-| 1:00–2:15 | менеджер | **Счета** → **Новый счёт**: любой клиент, 10 000. Затем **Оплата** → 4 000 | «Клиенты платят частями. Внёс 4 000, и остаток, статус и график обновились сами. Вручную «Оплачен» поставить нельзя». |
-| 2:15–2:45 | менеджер | Снова **Внести оплату**, введите 7 000 при остатке 6 000 | «Больше остатка внести нельзя. Это проверяет форма, затем сервер, а на крайний случай ограничение в самой базе». |
-| 2:45–3:15 | менеджер | Страница счёта: график «Погашение» и **История** | «Видно, как долг уменьшался относительно срока, кто и когда что сделал. Платежи не удаляются, ошибочный аннулируется с причиной». |
-| 3:15–4:00 | владелец | **Обзор** → вкладка **Менеджеры** → нажмите на имя | «Владелец видит всю команду и может сузить обзор до одного человека. Менеджеру эти цифры сервер не отправляет вообще». |
-| 4:00–4:30 | владелец | Тот же счёт → ⋮ → **Оформить возврат** | «Возврат доступен только владельцу и требует причины. Это отметка в учёте, банковского перевода система не делает». |
-| 4:30–5:00 | телефон | Откройте сайт на телефоне | «Те же операции, но под палец: карточка выезжает снизу, кнопка оплаты всегда под рукой». |
-
-**Если есть только три минуты**: Задолженности → счёт с частичной оплатой → история → сравнение менеджеров у владельца.
-
-**Уже готовые примеры в демоданных**
-
-- «Студия «Северный свет»»: частичная оплата, просрочка, закрытый и будущий счёт. Лучшая карточка клиента для показа.
-- «Фитнес-клуб «Импульс»», счёт «Рекламная кампания»: оформленный возврат с причиной.
-- «Стоматология «Белый клён»», «Онлайн-запись пациентов»: счёт, закрытый двумя платежами.
-- «Гостиница «Причал»»: самая давняя просрочка, видна только владельцу.
-
-### Вернуть демоданные
-
-Даты демоданных отсчитываются от дня их создания, поэтому со временем просрочки растут. Чтобы начать с чистого листа, выполните с локального компьютера в папке `backend` (окружение из [README](README.md), раздел «Разработка»):
-
-```bash
-DEMO_MODE=1 DATABASE_URL="строка подключения из Neon" python manage.py seed_demo --reset
-```
-
-Нужна ещё любая переменная `SECRET_KEY` или `DEBUG=1`. **Команда удаляет всех клиентов, счета и оплаты** и создаёт их заново. Без `DEMO_MODE=1` она отказывается работать.
+<img src="docs/en/desktop-overview.png" width="800" alt="The owner's overview: key figures, payment trend, debt by age, overdue invoices" />
 
 ---
 
-## 3. Разделы, кнопки, фильтры и меню
+## 2. Signing in and roles
 
-### Общее для всех экранов
+Enter your **Username** and **Password** and press **Sign in**. A session lasts 7 days. **Sign out** is in the profile menu.
 
-| Элемент | Назначение |
-|---|---|
-| Меню слева (на телефоне снизу) | Обзор, Задолженности, Счета, Клиенты. Красное число у «Задолженностей» — количество просроченных счетов |
-| **Свернуть** | Оставляет от меню только значки. Выбор запоминается |
-| **+** на телефоне | Новый счёт или новый клиент |
-| Имя внизу слева (на телефоне инициалы вверху) | Роль и выход |
-| Нажатие на строку | Открывает карточку поверх списка. Фильтры и место в списке сохраняются |
-| ⋮ или правая кнопка мыши | Все действия с записью |
-| Значок ⤢ в карточке | Полная страница клиента или счёта |
+The demo has two accounts, `manager` and `owner`. The author provides the passwords on request: [Mirniy-Hacker](https://github.com/Mirniy-Hacker) on GitHub. Company names, contacts and notes in the demo are sample data in Russian. The database is shared by everyone who tries the demo, so do not enter real personal data.
 
-Фильтры, сортировка и открытая карточка хранятся в адресе страницы: ссылку можно отправить коллеге, а «Назад» работает как ожидается.
-
-### Обзор
-
-- **Фильтры**: период (3, 6 или 12 месяцев), у владельца ещё менеджер.
-- **Показатели**: Выставлено, Поступило, Задолженность, Просрочено.
-- **Динамика оплат**: выставлено и поступило по месяцам. Точные суммы — при наведении.
-- **Менеджеры** (только владелец): выставлено, поступило, долг и просрочка каждого. Нажатие на имя фильтрует весь обзор.
-- **Долг по срокам**: нажатие на строку открывает эти долги.
-- **Давно просрочены**: кому звонить первым. **Все** открывает полный список.
-- **Последние оплаты**: **Ещё** показывает до 20 последних платежей.
-- **Создать**: новый счёт или клиент.
-
-### Задолженности
-
-- **Сводка**: общий долг, просрочено, поступило с начала месяца и полоса сроков. Нажатие на срок оставляет только такие счета.
-- **Поиск**: клиент, телефон или счёт.
-- **Фильтры**: давность долга, у владельца менеджер.
-- **Сортировка**: давность просрочки, сумма долга, клиент по алфавиту.
-- **Таблица**: клиенты, под каждым его неоплаченные счета. Стрелка сворачивает одного клиента, кнопка в шапке — всех.
-- **Трубка** звонит клиенту, **Оплата** вносит платёж по счёту.
-
-### Счета
-
-- **Поиск**: клиент, номер или назначение.
-- **Статусы**: все, к оплате, просрочены, выставлены, ждём оплаты, частично оплачены, оплачены, возврат.
-- **Сортировка**: по дате, сроку, остатку, сумме и клиенту, в обе стороны. На компьютере работает и нажатие на заголовок колонки.
-- **Меню счёта**: внести оплату, посмотреть счёт, посмотреть клиента, изменить, «Отправлен, ждём оплаты», «Вернуть в «Выставлен»», скопировать номер, открыть страницу. У владельца ещё оформить и отменить возврат. Показываются только действия, возможные в текущем статусе.
-
-Набор колонок зависит от ширины таблицы. На широком мониторе клиент, номер, назначение и даты стоят в отдельных колонках, на узком собираются в две строки.
-
-### Карточка счёта
-
-- Статус, остаток, сумма, срок и полоса погашения.
-- **Внести оплату** — главное действие. **Отметить отправку** видно, пока счёт в статусе «Выставлен».
-- **Погашение** (на странице, на планшете и компьютере): как уменьшался остаток. Красным отмечен долг после срока оплаты.
-- **Оплаты**: дата, способ, комментарий, кто внёс, остаток после платежа. Значок ⊘ аннулирует ошибочную оплату.
-- **Клиент**: контакты и весь его долг. Рядом **другие неоплаченные счета** — удобно, если уже звоните.
-- **История**: каждое действие с датой, автором и сменой статуса.
-
-### Клиенты и карточка клиента
-
-- **Поиск**: название, контактное лицо или телефон в любом формате записи.
-- **Сортировка**: название, долг, просрочка, количество счетов.
-- **Меню клиента**: посмотреть, новый счёт, изменить, позвонить, скопировать телефон, открыть страницу.
-
-На странице клиента (планшет и компьютер):
-
-- контакты, кнопка копирования всех контактов сразу, **Новый счёт**;
-- долг, просрочка, выставлено и поступило за год;
-- **К оплате**: открытые счета, первым стоит ближайший или самый просроченный срок;
-- **Закрытые счета**, динамика по месяцам, последние оплаты;
-- **Платёжная дисциплина**: сколько платежей за год пришло в срок и на сколько дней клиент обычно опаздывает;
-- долг по срокам, заметка, ответственный менеджер.
-
-На телефоне то же разложено по вкладкам «Счета», «Оплаты», «Сведения», без блока дисциплины.
-
-### Формы
-
-- **Новый счёт**: клиент, назначение, сумма, дата, срок (быстрый выбор 7, 14 или 30 дней), отметка «Счёт уже у клиента, ждём оплаты». У владельца ещё ответственный менеджер.
-- **Внести оплату**: сумма с кнопками «Весь остаток» и «Половина», дата, способ (перевод, карта, наличные, другое), комментарий. Под суммой сразу видно, сколько останется.
-- **Новый клиент**: название, контактное лицо, телефон, почта, заметка. У владельца ещё ответственный менеджер.
-
----
-
-## 4. Роли: менеджер и владелец
-
-| Возможность | Менеджер | Владелец |
+| Action | Manager | Owner |
 |---|---|---|
-| Видеть клиентов, счета и оплаты | только своих | всех |
-| Создавать клиентов и счета | для себя | для любого менеджера |
-| Вносить и аннулировать оплаты | по своим счетам | по любым |
-| Менять счёт до возврата | свои | любые |
-| Аналитика | только по своим данным | общая и по каждому менеджеру |
-| Сравнение менеджеров | нет, и в ответе сервера этого раздела нет | да |
-| Передать клиента другому менеджеру | нет | да, вместе со всеми счетами |
-| Оформить и отменить возврат | нет | да, при оформлении обязательна причина |
+| See clients, invoices and payments | their own | all |
+| Create clients and invoices | under their own name | for any manager |
+| Record and void payments | on their own invoices | on any invoice |
+| Edit clients and invoices | their own | any |
+| See analytics | their own figures | the whole team and each manager |
+| Hand a client over to another manager | no | yes, with all the invoices |
+| Record and cancel a refund | no | yes |
 
-Права проверяет сервер. Если менеджер подставит в адрес чужой номер, он получит «не найдено», как будто такой записи нет. Запрос на возврат от менеджера сервер отклонит, даже если отправить его в обход интерфейса.
+The server checks these rights on every request. For a manager, a colleague's record looks as if it did not exist.
 
 ---
 
-## 5. Как считаются деньги
+## 3. Languages
 
-### Долг и оплаты
+The interface is available in Ukrainian (the default), English and Russian.
 
-- **Оплачено** = сумма всех неаннулированных платежей по счёту.
-- **Остаток** = сумма счёта − оплачено. При возврате остаток равен нулю.
-- **Долг клиента** = сумма остатков по его открытым счетам.
+- **On the sign-in page** the language button is next to the logo.
+- **After signing in** open the profile menu and choose under **Language**.
 
-После каждого платежа сервер пересчитывает «Оплачено» из самих платежей, а не прибавляет разницу.
+The screen changes at once and stays where it was. The choice is remembered in this browser, so another device starts in Ukrainian.
 
-### Статусы
+Dates and number formats follow the language, and the currency stays the same. The calendar in date fields belongs to the browser and uses the browser's own language. Names, descriptions, comments and reasons are shown exactly as people entered them.
 
-| Статус | Когда |
+---
+
+## 4. Finding your way around
+
+| Element | What it does |
 |---|---|
-| Выставлен | счёт создан |
-| Ждём оплаты | менеджер отметил, что счёт у клиента |
-| Частично оплачен | оплачено больше нуля, но меньше суммы |
-| Оплачен | оплачено столько же, сколько в счёте |
-| Возврат | владелец закрыл счёт с указанием причины |
+| Side menu (at the bottom on a phone) | Opens **Overview**, **Debts**, **Invoices** and **Clients**. The number next to **Debts** is the count of overdue invoices |
+| **Collapse** | Leaves only the icons in the side menu; the choice is remembered. On a tablet the menu is always collapsed |
+| **+** on a phone | **New invoice** or **New client** |
+| Your name at the bottom left (initials at the top on a phone) | Profile menu: role, **Language**, **Sign out** |
+| Click on an invoice or a client name | Opens a card over the list. Filters and your place in the list are kept |
+| ⋮ or right click on a row | Actions for that record |
+| **Open page** (the arrows icon in a card) | Opens the full page of the invoice or client |
 
-«Частично оплачен» и «Оплачен» ставятся только автоматически. Если аннулировать единственный платёж, счёт вернётся в «Ждём оплаты».
+Lists show 20 records at a time, and **Show more** loads the next ones. On screens narrower than a computer monitor all filters are under **Filters**; **Reset filters** clears them.
 
-### Просрочка
-
-- **Дней просрочки** = сегодня − срок оплаты. В сам день срока счёт ещё не просрочен.
-- «Сегодня» определяется по часовому поясу установки (по умолчанию Киев), а не по часам посетителя.
-- Отдельного статуса «просрочен» нет: дни вычисляются при каждом запросе, поэтому устареть они не могут.
-- Группы: срок не наступил, 1–30, 31–60, больше 60 дней.
-
-### Аналитика
-
-- **Период** в N месяцев — это текущий месяц и N − 1 предыдущих, с первого числа.
-- **Выставлено** считается по дате счёта, **Поступило** — по дате платежа. Поэтому это не «доля оплаты» одних и тех же счетов: в декабре могут оплатить октябрьский счёт.
-- **Задолженность и просрочка** показаны на сегодня и от выбранного периода не зависят.
-- **Доля просрочки** = просроченный долг ÷ весь долг.
-- **Платёжная дисциплина** = платежи клиента за 12 месяцев, внесённые не позже срока счёта, ÷ все его платежи за это время. Средняя задержка считается только по опоздавшим.
-- Аннулированные платежи и счета с возвратом не входят ни в один показатель. Поэтому возврат меняет и цифры прошлых месяцев.
-
-**Пример.** Счёт на 10 000. Внесли 4 000: остаток 6 000, «Частично оплачен». Внесли 6 000: остаток 0, «Оплачен». Второй платёж оказался ошибкой, его аннулировали: остаток снова 6 000, «Частично оплачен», а в истории остались все три события.
+Filters, sorting and the open card are kept in the page address. You can send the link to a colleague, and the browser's Back button closes the card.
 
 ---
 
-## 6. Полный рабочий сценарий: от клиента до возврата
+## 5. Overview
 
-1. **Клиент.** Клиенты → **Новый клиент**. Обязательно только название. Менеджер становится ответственным автоматически.
-2. **Счёт.** **Новый счёт** в карточке клиента: назначение, сумма 10 000, срок 14 дней. Номер вида `2026-0021` присвоит система. Статус «Выставлен».
-3. **Отправка.** После отправки счёта клиенту нажмите **Отметить отправку**. Статус «Ждём оплаты». Сам счёт система клиенту не отправляет.
-4. **Первая оплата.** **Внести оплату** → 4 000. Статус «Частично оплачен», остаток 6 000.
-5. **Контроль срока.** Если срок прошёл, счёт появится в просроченных на Обзоре и в Задолженностях с числом дней.
-6. **Ошибка в оплате.** Значок ⊘ у платежа, причина. Остаток пересчитается, платёж останется в истории зачёркнутым.
-7. **Закрытие.** **Внести оплату** → **Весь остаток**. Статус «Оплачен», счёт уходит из долгов.
-8. **Возврат.** Владелец: ⋮ → **Оформить возврат**, причина. Счёт закрыт для изменений, оплаты сохранены. Возврат оформляется на весь счёт целиком.
-9. **Отмена возврата.** Владелец: ⋮ → **Отменить возврат**. Статус восстановится по внесённым оплатам.
+- **Period**: **3 months**, **6 months** (the default) or **12 months**. The owner can also filter by **Manager**.
+- **Key figures**: **Issued**, **Received**, **Debt** and **Overdue**. The last two open the matching list.
+- **Payment trend**: issued and received amounts by month. Point at a month to see the exact figures.
+- **Managers** (owner only): figures for each manager and their **Overdue share**. Click a name to narrow the whole overview to that person, and click again to return to the team.
+- **Debt by age**: how long the debt has been overdue. Click a line to open those invoices in **Debts**.
+- **Longest overdue**: the invoices to deal with first. **All** opens the full list.
+- **Latest payments**: **More** shows up to 20 of them.
+- **Create**: a new invoice or client.
 
----
-
-## 7. Что это даёт в ежедневной работе
-
-- **Утро начинается со списка дел**: кто просрочил, на сколько дней, с телефоном под рукой.
-- **Не нужно считать остаток вручную**, даже если клиент платит пятью частями.
-- **Нет споров «я платил»**: у каждого платежа есть дата, способ, автор и остаток после него.
-- **Передача клиента занимает минуту**: вместе с ним переходят счета, оплаты и история.
-- **Владелец видит команду без отчётов в мессенджере.**
-- **Работает с телефона**, без установки приложения.
-- **Обрыв связи не создаёт вторую оплату** и не теряет её незаметно: форма сообщит об ошибке, повтор безопасен.
+On a phone or tablet the blocks are arranged in tabs with shorter names: **Trend**, **Debt age**, **Managers**, **Overdue** and **Payments**.
 
 ---
 
-## 8. Архитектура, безопасность, защита денег
+## 6. Debts
 
-### Устройство
+- **Summary**: **Total debt**, **Overdue**, money **Received** this month and a bar of debt by age. Click an age group to keep only its invoices, and click again to see all.
+- **Search**: client, phone or invoice.
+- **Filters**: **Debt age**; the owner also has **Manager**.
+- **Sort**: **Days overdue**, **Debt amount** or **Client, A–Z**.
+- **List**: clients with their unpaid invoices underneath. The arrow folds one client; on a tablet or computer, the button at the top folds or unfolds all of them.
+- **Actions**: the phone icon calls the client, and **Payment** records a payment on the invoice. In a narrow list the **Payment** button is only an icon.
 
-| Слой | Технологии | Задача |
-|---|---|---|
-| Интерфейс | React 19, TypeScript, HeroUI 3, Tailwind CSS 4, Motion, React Query | экраны, формы, кэш ответов |
-| Сервер | Django 5.2, Django REST Framework | права, правила, расчёты |
-| Данные | PostgreSQL (Neon) | хранение и ограничения целостности |
-| Запуск | один Docker-образ на Render, GitHub Actions | сборка, тесты, публикация из `main` |
+---
 
-Сервер отдаёт и API, и интерфейс с одного адреса. Поэтому вход работает на обычных cookie: не нужны ни CORS, ни токены в браузере.
+## 7. Invoices
 
-Код сервера разделён по задачам:
+### The list
 
-- `access.py` — кто что видит. Отсюда начинается каждый запрос;
-- `services.py` — все изменения: права, блокировка, правило, запись в историю;
-- `selectors.py` и `analytics.py` — чтение и сводки, только по уже отобранным записям;
-- `models.py` — данные и ограничения базы.
+- **Search**: client, number or description.
+- **Invoice status**: **All statuses**, **Unpaid**, **Overdue**, **Issued**, **Awaiting payment**, **Partially paid**, **Paid**, **Refunded**. **Unpaid** combines every invoice that still has a balance.
+- **Sort**: by date, due date, balance, amount or client, in both directions. In a table you can also click a column heading.
 
-### Безопасность
+The set of columns depends on the width of the table. On a wide monitor the client, number, description and dates have columns of their own; in a narrow table they are gathered into two lines.
 
-- Сессионная cookie недоступна из JavaScript и передаётся только по HTTPS, действует 7 дней. Изменяющие запросы защищены от CSRF.
-- Подбор пароля ограничен: 10 попыток в минуту на логин с одного адреса и 20 на адрес, включая вход в `/admin/`.
-- Строгая политика содержимого (CSP): скрипты только со своего домена. Включён HSTS.
-- Ответы API не кешируются браузером, а кэш интерфейса очищается при смене пользователя.
-- Секреты лежат в переменных окружения, без ключа приложение не запустится.
+### The invoice menu
 
-### Защита финансовых операций
+Only the actions possible in the current status are shown:
 
-| Риск | Защита |
+- **Record payment**, **View invoice**, **View client**, **Edit invoice**;
+- **Sent, awaiting payment** for an **Issued** invoice, and **Move back to “Issued”** for one that is **Awaiting payment**;
+- **Copy number**, **Open invoice page**;
+- **Record refund** and **Cancel refund**, for the owner only.
+
+On a phone, an unpaid invoice has the payment button in its row instead of ⋮. The other actions are in the invoice card.
+
+### The invoice card
+
+<img src="docs/en/desktop-invoice.png" width="800" alt="An invoice card opened over the list" />
+
+The top of the card shows the status, the amount **Left to pay**, the due date and how much has been paid. **Record payment** is the main action. **Mark as sent** is shown while the invoice is **Issued**; it only changes the status and does not send anything.
+
+Below are three tabs:
+
+- **Payments**: date, method, author, comment and the balance after each payment. The **Void payment** icon (⊘) cancels a payment recorded by mistake.
+- **Client**: contacts, the client's total debt and **Other unpaid invoices**.
+- **History**: every action with its date, author and change of status.
+
+On a tablet or computer the full page shows all of this at once and adds **Payment progress**, a chart of how the balance went down against the due date.
+
+---
+
+## 8. Clients
+
+### The list
+
+- **Search**: name, contact or phone. A phone number is found in any format.
+- **Filters**: the owner has **Manager**.
+- **Sort**: by name, debt, overdue amount or number of invoices.
+- **Client menu**: **View client**, **New invoice**, **Edit client**, **Call**, **Copy phone**, **Open client page**.
+
+### The client card
+
+The card shows the **Debt** and the **Overdue** amount, the **New invoice** and **Call** buttons, and three tabs: **Invoices**, **Payments** and **Details**. Unpaid invoices come first, and **Show closed** adds the rest.
+
+On a tablet or computer the full page shows more:
+
+- contacts and a **Copy contacts** button;
+- debt, overdue amount, and amounts issued and received over 12 months;
+- **Unpaid** invoices with the nearest or most overdue due date first, then **Closed invoices**;
+- the monthly trend and **Latest payments**;
+- **Payment behaviour**: how many payments of the last 12 months came **On time** or **Late**, and the average delay;
+- **Debt by age** and **Details** with the note and the date the client was added.
+
+---
+
+## 9. Forms
+
+**New invoice**
+
+- **Client**, **What the invoice is for**, **Amount**, **Invoice date** and **Due date**. The 7, 14 and 30 day buttons set the due date for you.
+- **Already sent, awaiting payment** creates the invoice in the **Awaiting payment** status.
+- The owner can also choose the **Responsible manager**. **Any, follows the client** is the usual choice.
+
+**Edit invoice** changes the description, the amount and the dates. The amount cannot be lower than what is already paid.
+
+**Record payment**
+
+- **Payment amount**, with **Full balance** and **Half** buttons. The amount left after the payment is shown below it.
+- **Date**, not later than today.
+- **Method**: **Bank transfer**, **Card**, **Cash** or **Other**.
+- **Comment**, optional.
+
+If a payment with the same amount and date is already on the invoice, the form asks before recording another one.
+
+**New client**
+
+- **Company or name** is required. **Contact person**, **Phone**, **Email** and **Note** are optional.
+- The owner also selects the **Responsible manager**. Changing the manager later moves all of the client's invoices and payments too.
+
+---
+
+## 10. Invoice statuses
+
+| Status | When |
 |---|---|
-| Двойное нажатие или повтор после обрыва | у каждой формы счёта и оплаты уникальный ключ: повтор вернёт уже созданную запись |
-| Два менеджера вносят оплату одновременно | счёт блокируется в базе на время операции, второй запрос увидит новый остаток |
-| Одну оплату внесли дважды из разных окон | при той же сумме и дате система переспросит |
-| Сбой посередине | платёж, остаток, статус и история сохраняются одной транзакцией |
-| Переплата, отрицательная сумма, статус не по деньгам | проверка на сервере и ограничения в PostgreSQL |
-| Ошибки округления | в базе точные десятичные числа, в интерфейсе целые копейки, без дробей с плавающей точкой |
-| Попытка скрыть ошибку | через приложение платёж нельзя ни изменить, ни удалить, только аннулировать с причиной |
+| **Issued** | the invoice has been created |
+| **Awaiting payment** | a manager has marked that the client has the invoice |
+| **Partially paid** | part of the amount has been paid |
+| **Paid** | the whole amount has been paid |
+| **Refunded** | the owner has recorded a refund with a reason |
+
+**Partially paid** and **Paid** are set only by payments and cannot be chosen by hand. If the only payment is voided, the invoice returns to **Awaiting payment**.
+
+There is no separate “overdue” status: overdue days are calculated on every request.
 
 ---
 
-## 9. 15 вероятных вопросов и ответы
+## 11. How the figures are calculated
 
-**1. Почему Django, а не Node.js или FastAPI?**
-Здесь важны транзакции, права и целостность данных, а не потоковая нагрузка. В Django готовы миграции, сессии, защита от CSRF и админка для учётных записей. Меньше своего кода в самых ответственных местах.
+**Debt**
 
-**2. Что будет, если два человека одновременно оплатят один счёт?**
-Операция берёт блокировку строки счёта (`SELECT … FOR UPDATE`). Второй запрос ждёт, потом видит уже новый остаток и получает отказ, если сумма больше. Есть тест, который отправляет параллельные платежи к реальному PostgreSQL.
+- **Paid** is the sum of all payments on the invoice that have not been voided.
+- **Balance** is the invoice amount minus what is paid. A refunded invoice has no balance.
+- **Debt** is the sum of the balances of unpaid invoices.
 
-**3. Как устроена идемпотентность?**
-Форма при открытии создаёт UUID и отправляет его с запросом. В базе он уникален. Повтор с тем же ключом и теми же данными возвращает уже созданный платёж, а с другими данными — ошибку конфликта. Для клиентов такого ключа нет: повтор после обрыва может создать дубль карточки, но не денег.
+**Overdue**
 
-**4. Почему «Оплачено» хранится в счёте, если его можно посчитать?**
-Ради быстрых списков, фильтров и ограничений базы. Рассинхронизации нет: после каждого платежа значение пересчитывается из самих платежей под блокировкой, а база не даст сохранить статус, не соответствующий сумме.
+- Days overdue = today − due date. On the due date itself the invoice is not overdue yet.
+- “Today” is decided by the server in the time zone of the installation (Kyiv by default).
+- The groups are **Not due yet**, **1–30 days**, **31–60 days** and **Over 60 days**.
 
-**5. Что мешает менеджеру увидеть чужие данные?**
-Каждый запрос начинается с выборки, уже ограниченной ролью. Чужой номер даёт 404, чужой менеджер в фильтре — нулевые итоги. Аналитика суммирует только разрешённые записи, это проверяют отдельные тесты.
+**Analytics**
 
-**6. Почему 404, а не 403?**
-403 подтвердил бы, что запись существует. Для действий, запрещённых самой ролью (например, возврата), сервер отвечает 403: там скрывать нечего.
+- A period of N months is the current month and the N − 1 months before it, from the first day.
+- **Issued** is counted by the invoice date and **Received** by the payment date, so the two may refer to different invoices.
+- **Debt** and **Overdue** are always as of today, whatever the period.
+- **Overdue share** is the overdue debt divided by the whole debt.
+- **Payment behaviour** compares the date of each payment with the due date of its invoice. The average delay counts only late payments.
+- Voided payments and refunded invoices are left out everywhere. A refund therefore also changes the figures of past months.
 
-**7. Почему cookie, а не JWT?**
-Интерфейс и API на одном домене. Cookie недоступна скриптам, сессию можно завершить на сервере сразу. JWT добавил бы хранение и отзыв токенов без пользы для этого проекта.
+### Example
 
-**8. Как считается просрочка, нужен ли ночной пересчёт?**
-Не нужен. Число дней вычисляется при запросе как разница дат в часовом поясе компании. Хранить нечего, значит нечему устареть.
+Today is 20 June. A client has three invoices:
 
-**9. Почему нельзя удалить платёж?**
-Финансовая запись должна оставлять след. Аннулирование хранит причину, автора и время, а остаток пересчитывается. Удаление связанных счетов и клиентов тоже запрещено на уровне базы.
+| Invoice | Issued | Due | Amount | Paid | Balance |
+|---|---|---|---|---|---|
+| A | 1 May | 15 May | 10,000 | 4,000 on 10 May | 6,000 |
+| B | 10 June | 24 June | 5,000 | nothing | 5,000 |
+| C | 2 April | 16 April | 8,000 | 8,000 on 20 April | 0 |
 
-**10. «Возврат» действительно возвращает деньги?**
-Нет. Это отметка в учёте: счёт закрывается и выходит из показателей. Перевод делают через банк или кассу, и форма прямо об этом предупреждает.
-
-**11. Как проверяется качество?**
-56 тестов сервера проверяют деньги, права, параллельные оплаты и аналитику. Сценарии Playwright проходят интерфейс на телефоне и компьютере, включая обрыв связи. В CI при каждом push идут тесты сервера и сборка интерфейса. Playwright пока запускается локально, перед отправкой изменений.
-
-**12. Выдержит ли это рост?**
-Для небольшой команды запас есть: списки постраничные, суммы считает база, есть индекс по статусу и сроку. Нагрузочного тестирования я не проводил. Первым шагом при росте станет платный тариф и несколько процессов сервера. Затем постраничный отчёт по долгам: сейчас он загружается целиком.
-
-**13. Что происходит при обрыве связи?**
-Форма сразу показывает ошибку, введённое остаётся. Операция не откладывается и не отправится сама позже. Повторное нажатие безопасно благодаря ключу.
-
-**14. Как добавить напоминания или интеграцию с банком?**
-Все изменения уже записываются в таблицу событий `InvoiceEvent`, а операции собраны в `services.py`. Напоминания могут читать события и сроки, банковская выписка может вызывать ту же функцию внесения оплаты со всеми проверками. Сейчас ни того, ни другого нет.
-
-**15. Какую часть написал ИИ и что сделали вы?**
-Код, тесты и документацию написал ИИ (Claude Code). Я ставил задачу, определял роли, статусы и правила безопасности, выбрал стек, проверял результат и возвращал на доработку. Подробнее в следующем разделе.
+- **Debt**: 6,000 + 5,000 = 11,000. Invoice C is paid and adds nothing.
+- **Overdue**: 6,000. Invoice A is 36 days late and falls into **31–60 days**; invoice B is **Not due yet**.
+- **Overdue share**: 6,000 ÷ 11,000 = 55%.
+- **Issued** over 3 months (April to June): 10,000 + 5,000 + 8,000 = 23,000.
+- **Received** over 3 months: 4,000 + 8,000 = 12,000.
+- **Payment behaviour**: one payment on time, one late, 4 days late on average.
 
 ---
 
-## 10. Кто что сделал и чего здесь нет
+## 12. Walkthrough: from a new client to a refund
 
-### Мой вклад
+1. **Add a client.** Open **Clients**, press **New client**, fill in **Company or name** and press **Add client**. For a manager, the client becomes theirs automatically.
+2. **Create an invoice.** Press **New invoice** in the client card. Enter what it is for, the amount 10,000 and a due date in 14 days, then press **Create invoice**. The number is assigned automatically, and the status is **Issued**.
+3. **Mark it as sent.** Send the invoice to the client in your usual way, then press **Mark as sent**. The status becomes **Awaiting payment**.
+4. **Record the first payment.** Press **Record payment** and enter 4,000. The status becomes **Partially paid**, with 6,000 left.
+5. **Watch the due date.** If it passes, the invoice appears as overdue on **Overview** and in **Debts** with the number of days.
+6. **Correct a mistake.** Press ⊘ next to a wrong payment, enter the **Reason** and press **Void**. The balance is recalculated, and the payment stays in the list, crossed out.
+7. **Close the invoice.** Press **Record payment**, then **Full balance**, and record it. The status becomes **Paid**, and the invoice leaves the debts.
+8. **Record a refund.** As the owner, choose ⋮ → **Record refund** and enter the **Reason**. The invoice can no longer be edited or paid, and its payments are kept. Return the money to the client separately: LedgerLite only updates the records.
+9. **Cancel the refund if needed.** As the owner, choose ⋮ → **Cancel refund**. The status is restored from the payments.
 
-- идея продукта и постановка задачи;
-- требования к ролям, статусам, частичным оплатам и возвратам;
-- требования к безопасности: проверка прав на сервере, изоляция аналитики, защита от дублей;
-- выбор стека и инструментов;
-- проверка готового сервиса, замечания и приёмка: например, обрезанные кнопки на телефоне и пустое место на широких мониторах;
-- развёртывание на Render и Neon.
+---
 
-### Вклад ИИ (Claude Code)
+## 13. Limitations
 
-- архитектура и код сервера и интерфейса;
-- дизайн экранов по моим требованиям;
-- тесты, настройка CI, документация, включая это руководство.
+- One currency per installation.
+- No bank transfers, notifications or integrations with other services.
+- A refund covers the whole invoice; partial refunds are not supported.
+- No export and no attachments.
+- No self-registration or password reset in the interface. An administrator creates accounts in `/admin/`.
+- Clients and invoices cannot be deleted in the interface.
+- Light theme only.
 
-### Известные ограничения
+The interface has no unit tests, and its browser scenarios (Playwright) run locally, not in CI. See [Tests](README.md#tests).
 
-- Одна валюта на установку.
-- Нет банковских переводов, уведомлений и интеграций. «Отметить отправку» только меняет статус.
-- Возврат только на весь счёт, частичного нет.
-- Нет выгрузки в Excel или PDF, вложений и задач.
-- Нет регистрации и восстановления пароля. Менеджеров заводят в `/admin/`.
-- Нет удаления клиентов и счетов в интерфейсе. Ошибочный неоплаченный счёт можно только исправить.
-- Интерфейс только на русском и в светлой теме.
-- Нет модульных тестов интерфейса, сценарии Playwright не входят в CI.
-- Бесплатный тариф: после простоя первый запуск занимает около минуты.
+---
+
+## 14. Troubleshooting
+
+- **The demo takes about a minute to open.** It runs on a free server that goes to sleep after 15 minutes without visitors. Wait for the page to load.
+- **“No connection to the server.”** Check the internet connection and press the button in the same form again. If the first attempt did reach the server, an invoice or payment is not created twice.
+- **“Too many attempts.”** Sign-in attempts are limited. The message says how many seconds to wait.
+- **“Nothing here.”** The record does not exist or belongs to another manager.
+- **There is no “Record refund” in the menu.** Only the owner has it, and only for invoices with payments.
+- **An invoice cannot be edited or paid.** Its status is **Refunded**. The owner can cancel the refund.
+- **The interface is in Ukrainian on another device.** The language is remembered separately in each browser. Choose it again there.

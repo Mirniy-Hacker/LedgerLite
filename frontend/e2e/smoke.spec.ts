@@ -8,7 +8,7 @@ for (const role of ['manager', 'owner'] as const) {
     page.on('pageerror', (error) => problems.push(error.message))
     page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
 
-    await signIn(page, role)
+    await signIn(page, role, 'ru')
     await expect(page.getByText(/^Динамика/)).toBeVisible()
     await expect(page.getByText('Менеджеры', { exact: true })).toHaveCount(role === 'owner' ? 1 : 0)
     await expectNoSidewaysScroll(page)
@@ -40,7 +40,7 @@ for (const role of ['manager', 'owner'] as const) {
 
 test('a manager sees only their own part of the owner’s figures', async ({ browser }) => {
   const [managerPage, ownerPage] = await Promise.all([browser.newPage(), browser.newPage()])
-  await Promise.all([signIn(managerPage, 'manager'), signIn(ownerPage, 'owner')])
+  await Promise.all([signIn(managerPage, 'manager', 'ru'), signIn(ownerPage, 'owner', 'ru')])
 
   const me = (await api(managerPage, 'GET', '/auth/session')).body.user.id
   const own = (await api(managerPage, 'GET', '/debts')).body

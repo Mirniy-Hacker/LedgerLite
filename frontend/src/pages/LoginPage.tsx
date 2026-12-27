@@ -1,7 +1,10 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { useLogin } from '@/api/queries'
+import { t } from '@/i18n'
+import { shell } from '@/i18n/messages/shell'
 import { Field, FormError, SubmitButton, useFormErrors } from '@/components/fields'
+import { LanguageButton } from '@/components/LanguageMenu'
 import { Logo } from '@/components/Logo'
 
 export function LoginPage() {
@@ -13,9 +16,12 @@ export function LoginPage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-10">
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        <Logo className="text-xl" />
-        <h1 className="mt-8 text-2xl font-semibold tracking-tight">Вход</h1>
-        <p className="text-muted mt-1.5">Счета, оплаты и долги клиентов в одном месте.</p>
+        <div className="flex items-center justify-between">
+          <Logo className="text-xl" />
+          <LanguageButton onChange={() => errors.set({})} />
+        </div>
+        <h1 className="mt-8 text-2xl font-semibold tracking-tight">{t(shell.signInTitle)}</h1>
+        <p className="text-muted mt-1.5">{t(shell.signInNote)}</p>
         <form
           ref={errors.form}
           noValidate
@@ -23,8 +29,8 @@ export function LoginPage() {
           onSubmit={(event) => {
             event.preventDefault()
             const invalid = errors.set({
-              username: !username.trim() && 'Введите логин',
-              password: !password && 'Введите пароль',
+              username: !username.trim() && t(shell.enterUsername),
+              password: !password && t(shell.enterPassword),
             })
             if (invalid || login.isPending) return
             login.mutate(
@@ -34,7 +40,7 @@ export function LoginPage() {
           }}
         >
           <Field
-            label="Логин"
+            label={t(shell.username)}
             value={username}
             onChange={(value) => {
               setUsername(value)
@@ -45,7 +51,7 @@ export function LoginPage() {
             autoCapitalize="none"
           />
           <Field
-            label="Пароль"
+            label={t(shell.password)}
             type="password"
             value={password}
             onChange={(value) => {
@@ -56,7 +62,7 @@ export function LoginPage() {
             autoComplete="current-password"
           />
           <FormError>{errors.general}</FormError>
-          <SubmitButton request={login}>Войти</SubmitButton>
+          <SubmitButton request={login}>{t(shell.signIn)}</SubmitButton>
         </form>
       </motion.div>
     </main>

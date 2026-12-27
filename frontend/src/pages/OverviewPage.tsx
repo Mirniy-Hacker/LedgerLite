@@ -3,6 +3,10 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { type Period, useAnalytics, useInvoices } from '@/api/queries'
 import type { Analytics } from '@/api/types'
+import { count, t } from '@/i18n'
+import { common, labels, units } from '@/i18n/messages/common'
+import { fromClients, overview } from '@/i18n/messages/overview'
+import { shell } from '@/i18n/messages/shell'
 import { cx, Figures, LoadError, Panel, RowsSkeleton } from '@/components/bits'
 import { type CardTab, CardTabs } from '@/components/CardTabs'
 import { AgingBar, AgingRows, MonthsChart, MonthsLegend } from '@/components/charts'
@@ -13,15 +17,15 @@ import { Toolbar } from '@/components/Toolbar'
 import { InvoiceListItem } from '@/features/InvoiceTable'
 import { PaymentList } from '@/features/PaymentList'
 import { TeamList, TeamTable } from '@/features/TeamTable'
-import { formatDate, plural } from '@/lib/dates'
+import { formatDate } from '@/lib/dates'
 import { useManagerFilter } from '@/lib/filters'
 import { useFittingRows, useIsRoomy, useIsUltrawide, useIsWide, useParam } from '@/lib/hooks'
 import { percent } from '@/lib/money'
 
 const PERIODS = [
-  { id: '3', label: '3 месяца' },
-  { id: '', label: '6 месяцев' },
-  { id: '12', label: '12 месяцев' },
+  { id: '3', label: overview.months3 },
+  { id: '', label: overview.months6 },
+  { id: '12', label: overview.months12 },
 ]
 
 /** Carries the manager filter over to the list the figure comes from. */
@@ -46,27 +50,33 @@ function Totals({ data }: { data: Analytics }) {
       <Figures
         items={[
           {
-            label: 'Выставлено',
+            label: t(common.issued),
             value: data.issued.amount,
-            note: plural(data.issued.count, 'счёт', 'счёта', 'счетов'),
+            note: count(data.issued.count, units.invoice),
           },
           {
-            label: 'Поступило',
+            label: t(common.received),
             value: data.received.amount,
             tone: 'success',
-            note: plural(data.received.count, 'платёж', 'платежа', 'платежей'),
+            note: count(data.received.count, units.payment),
           },
           {
-            label: 'Задолженность',
+            label: t(overview.debt),
             value: debt.outstanding,
-            note: `${plural(debt.invoices, 'счёт', 'счёта', 'счетов')} у ${plural(debt.clients, 'клиента', 'клиентов', 'клиентов')}`,
+            note: t(overview.debtNote, {
+              invoices: count(debt.invoices, units.invoice),
+              clients: count(debt.clients, fromClients.client),
+            }),
             to: link('/debts', {}),
           },
           {
-            label: 'Просрочено',
+            label: t(common.overdue),
             value: debt.overdue,
             tone: 'danger',
-            note: `${Math.round(percent(debt.overdue, debt.outstanding))}% долга, ${plural(debt.overdue_clients, 'клиент', 'клиента', 'клиентов')}`,
+            note: t(overview.overdueNote, {
+              share: Math.round(percent(debt.overdue, debt.outstanding)),
+              clients: count(debt.overdue_clients, units.client),
+            }),
             to: link('/invoices', { state: 'overdue', sort: 'due_on' }),
           },
         ]}
@@ -140,10 +150,10 @@ function Team({
           onClick={() => setOpen(true)}
           className="text-accent border-separator hover:bg-surface-secondary h-11 w-full cursor-pointer border-t text-sm font-medium transition-colors"
         >
-          Все менеджеры: {rows.length}
+          {t(overview.allManagers, { count: rows.length })}
         </button>
       ) : null}
-      <FormSheet isOpen={isOpen} onOpenChange={setOpen} title="Менеджеры">
+      <FormSheet isOpen={isOpen} onOpenChange={setOpen} title={t(common.managers)}>
         <TeamList
           rows={rows}
           selected={selected}
@@ -181,7 +191,7 @@ function Overdue({ manager }: { manager: number | null }) {
       ) : (
         <p className="text-muted flex items-center gap-2 px-4 pt-1 pb-4 text-sm md:px-5">
           <CircleCheckBig className="text-success-tone size-4" aria-hidden />
-          Просроченных счетов нет.
+          {t(overview.noOverdue)}
         </p>
       )}
     </div>
@@ -204,9 +214,9 @@ function AllPayments({ data }: { data: Analytics }) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={cx(more, 'cursor-pointer')}>
-        Ещё
+        {t(overview.more)}
       </button>
-      <FormSheet isOpen={isOpen} onOpenChange={setOpen} title="Последние оплаты">
+      <FormSheet isOpen={isOpen} onOpenChange={setOpen} title={t(common.lastPayments)}>
         <div
           className="-mx-3"
           onClick={(event) => (event.target as Element).closest('a') && setOpen(false)}
@@ -235,7 +245,7 @@ function Cards({
 
   const chart: CardTab = {
     id: 'chart',
-    label: isRoomy ? 'Динамика оплат' : 'Динамика',
+    label: t(isRoomy ? overview.trend : overview.trendShort),
     aside: isRoomy ? <MonthsLegend /> : null,
     content: <Chart data={data} />,
   }
@@ -243,36 +253,38 @@ function Cards({
     ? [
         {
           id: 'team',
-          label: 'Менеджеры',
-          aside: isRoomy ? <span className="text-muted text-sm">за выбранный период</span> : null,
+          label: t(common.managers),
+          aside: isRoomy ? (
+            <span className="text-muted text-sm">{t(overview.forPeriod)}</span>
+          ) : null,
           content: <Team data={data} selected={manager} onSelect={onManager} />,
         },
       ]
     : []
   const aging: CardTab = {
     id: 'aging',
-    label: isRoomy ? 'Долг по срокам' : 'Сроки',
+    label: t(isRoomy ? common.debtByAge : overview.agingShort),
     aside: isRoomy ? (
       <Link to={link('/debts', {})} className={more}>
-        К долгам
+        {t(overview.toDebts)}
       </Link>
     ) : null,
     content: <AgingDebt data={data} />,
   }
   const overdue: CardTab = {
     id: 'overdue',
-    label: isRoomy ? 'Давно просрочены' : 'Просрочены',
+    label: t(isRoomy ? overview.longOverdue : labels.stateOverdue),
     count: overdueCount,
     aside: overdueCount ? (
       <Link to={link('/invoices', { state: 'overdue', sort: 'due_on' })} className={more}>
-        Все
+        {t(overview.all)}
       </Link>
     ) : null,
     content: <Overdue manager={manager} />,
   }
   const payments: CardTab = {
     id: 'payments',
-    label: isRoomy ? 'Последние оплаты' : 'Оплаты',
+    label: t(isRoomy ? common.lastPayments : common.payments),
     aside: <AllPayments data={data} />,
     content: <RecentPayments data={data} />,
   }
@@ -280,8 +292,8 @@ function Cards({
   if (!isRoomy) {
     return (
       <>
-        <CardTabs name="figures" label="Показатели" tabs={[chart, aging, ...team]} />
-        <CardTabs name="attention" label="Требует внимания" tabs={[overdue, payments]} />
+        <CardTabs name="figures" label={t(overview.figures)} tabs={[chart, aging, ...team]} />
+        <CardTabs name="attention" label={t(overview.attention)} tabs={[overdue, payments]} />
       </>
     )
   }
@@ -289,13 +301,13 @@ function Cards({
     return (
       <>
         <div className="grid min-h-0 grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
-          <CardTabs label="Показатели" tabs={[chart]} className="overflow-visible!" />
-          <CardTabs label="Долг" tabs={[aging]} />
+          <CardTabs label={t(overview.figures)} tabs={[chart]} className="overflow-visible!" />
+          <CardTabs label={t(common.debt)} tabs={[aging]} />
         </div>
         <div className="grid min-h-0 auto-cols-[minmax(0,1fr)] grid-flow-col gap-4">
-          <CardTabs label="Просрочены" tabs={[overdue]} />
-          {team.length ? <CardTabs label="Команда" tabs={team} /> : null}
-          <CardTabs label="Оплаты" tabs={[payments]} />
+          <CardTabs label={t(labels.stateOverdue)} tabs={[overdue]} />
+          {team.length ? <CardTabs label={t(overview.team)} tabs={team} /> : null}
+          <CardTabs label={t(common.payments)} tabs={[payments]} />
         </div>
       </>
     )
@@ -305,15 +317,15 @@ function Cards({
       <div className="grid min-h-0 grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-4">
         <CardTabs
           name="figures"
-          label="Показатели"
+          label={t(overview.figures)}
           tabs={[chart, ...team]}
           className="overflow-visible!"
         />
-        <CardTabs label="Долг" tabs={[aging]} />
+        <CardTabs label={t(common.debt)} tabs={[aging]} />
       </div>
       <div className="grid min-h-0 grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-4">
-        <CardTabs label="Просрочены" tabs={[overdue]} />
-        <CardTabs label="Оплаты" tabs={[payments]} />
+        <CardTabs label={t(labels.stateOverdue)} tabs={[overdue]} />
+        <CardTabs label={t(common.payments)} tabs={[payments]} />
       </div>
     </>
   )
@@ -329,15 +341,15 @@ export function OverviewPage() {
   return (
     <>
       <Toolbar
-        title="Обзор"
+        title={t(shell.overview)}
         filters={[
           ...filters.map((filter) => ({ ...filter, isInline: true })),
           {
             id: 'months',
-            label: 'Период',
+            label: t(overview.period),
             value: months === 6 ? '' : String(months),
             onChange: setPeriod,
-            options: PERIODS,
+            options: PERIODS.map(({ id, label }) => ({ id, label: t(label) })),
             isInline: true,
           },
         ]}

@@ -18,7 +18,10 @@ import { CardTabs } from '@/components/CardTabs'
 import { MoreMenu } from '@/components/Menu'
 import { CardSkeleton } from '@/components/skeletons'
 import { MoreButton } from '@/components/MoreButton'
-import { days, formatDate, plural, toIso } from '@/lib/dates'
+import { count, t } from '@/i18n'
+import { clients as texts } from '@/i18n/messages/clients'
+import { common, labels, units } from '@/i18n/messages/common'
+import { days, formatDate, toIso } from '@/lib/dates'
 import { useIsPanoramic, useIsWide } from '@/lib/hooks'
 import { percent, toMinor } from '@/lib/money'
 import { useActions } from './actions'
@@ -49,7 +52,7 @@ function Summary({ client }: { client: Client }) {
                 <Button
                   isIconOnly
                   variant="outline"
-                  aria-label="Скопировать контакты"
+                  aria-label={t(texts.copyContacts)}
                   onPress={() => void copyContacts(client)}
                 >
                   <Copy />
@@ -57,7 +60,7 @@ function Summary({ client }: { client: Client }) {
               ) : null}
               <Button onPress={() => createInvoice(client)}>
                 <Plus />
-                Новый счёт
+                {t(common.newInvoice)}
               </Button>
               <MoreMenu {...menu} className="-mr-1" />
             </div>
@@ -73,30 +76,27 @@ function Summary({ client }: { client: Client }) {
           className="border-separator *:content-center @max-[80rem]:border-t @[80rem]:border-l"
           items={[
             {
-              label: 'Долг',
+              label: t(common.debt),
               value: client.outstanding,
-              note: plural(
-                client.open_invoices_count,
-                'открытый счёт',
-                'открытых счёта',
-                'открытых счетов',
-              ),
+              note: count(client.open_invoices_count, units.openInvoice),
             },
             {
-              label: 'Просрочено',
+              label: t(common.overdue),
               value: client.overdue,
               tone: 'danger',
-              note: `${Math.round(percent(client.overdue, client.outstanding))}% долга`,
+              note: t(common.shareOfDebt, {
+                share: Math.round(percent(client.overdue, client.outstanding)),
+              }),
             },
             {
-              label: 'Выставлено за год',
+              label: t(common.issuedInYear),
               value: year?.issued.amount,
-              note: year ? plural(year.issued.count, 'счёт', 'счёта', 'счетов') : '…',
+              note: year ? count(year.issued.count, units.invoice) : '…',
             },
             {
-              label: 'Поступило за год',
+              label: t(common.receivedInYear),
               value: year?.received.amount,
-              note: year ? plural(year.received.count, 'платёж', 'платежа', 'платежей') : '…',
+              note: year ? count(year.received.count, units.payment) : '…',
             },
           ]}
         />
@@ -117,14 +117,14 @@ function Invoices({ client }: { client: Client }) {
   return (
     <>
       <Panel>
-        <PanelHeader title="К оплате" note={client.open_invoices_count || undefined} />
+        <PanelHeader title={t(labels.stateOpen)} note={client.open_invoices_count || undefined} />
         <InvoiceRows query={open}>
-          {client.invoices_count ? 'Все счета этого клиента закрыты.' : 'Счетов пока нет.'}
+          {t(client.invoices_count ? texts.allClosed : common.noInvoicesYet)}
         </InvoiceRows>
       </Panel>
       {closedCount ? (
         <Panel>
-          <PanelHeader title="Закрытые счета" note={closedCount} />
+          <PanelHeader title={t(texts.closedInvoices)} note={closedCount} />
           <InvoiceRows query={closed} isClosed />
         </Panel>
       ) : null}
@@ -179,7 +179,7 @@ function Turnover({ months, title }: { months: MonthTotals[]; title: string }) {
 function RecentPayments({ payments }: { payments: RecentPayment[] }) {
   return (
     <Panel className="min-w-0">
-      <PanelHeader title="Последние оплаты" />
+      <PanelHeader title={t(common.lastPayments)} />
       <PaymentList payments={payments} />
     </Panel>
   )
@@ -192,26 +192,26 @@ function Discipline({ client }: { client: Client }) {
   const { payments, on_time, average_delay } = discipline
   const late = payments - on_time
   const rows = [
-    { label: 'В срок', count: on_time, color: 'var(--success)' },
-    { label: 'С опозданием', count: late, color: 'var(--aging-2)' },
+    { label: t(texts.onTime), value: on_time, color: 'var(--success)' },
+    { label: t(texts.late), value: late, color: 'var(--aging-2)' },
   ]
   return (
     <Panel>
-      <PanelHeader title="Платёжная дисциплина" note="за год" />
+      <PanelHeader title={t(texts.discipline)} note={t(texts.forYear)} />
       <div className="px-4 pt-1 pb-3 md:px-5">
         <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
-          {rows.map(({ label, count, color }) =>
-            count ? (
+          {rows.map(({ label, value, color }) =>
+            value ? (
               <span
                 key={label}
                 className="min-w-1 basis-0 rounded-[2px]"
-                style={{ flexGrow: count, backgroundColor: color }}
+                style={{ flexGrow: value, backgroundColor: color }}
               />
             ) : null,
           )}
         </div>
         <ul className="mt-2 text-sm">
-          {rows.map(({ label, count, color }) => (
+          {rows.map(({ label, value, color }) => (
             <li key={label} className="flex min-h-8 items-center gap-2.5">
               <span
                 className="size-2.5 shrink-0 rounded-[3px]"
@@ -219,16 +219,16 @@ function Discipline({ client }: { client: Client }) {
                 aria-hidden
               />
               <span className="flex-1">{label}</span>
-              <span className="font-medium">{plural(count, 'платёж', 'платежа', 'платежей')}</span>
+              <span className="font-medium">{count(value, units.payment)}</span>
               <span className="text-muted w-9 text-right text-xs tabular-nums">
-                {Math.round((count / payments) * 100)}%
+                {Math.round((value / payments) * 100)}%
               </span>
             </li>
           ))}
         </ul>
         {late ? (
           <p className="text-muted border-separator mt-1 border-t pt-2.5 text-sm">
-            Опаздывает в среднем на {days(average_delay)}
+            {t(texts.averageDelay, { days: days(average_delay) })}
           </p>
         ) : null}
       </div>
@@ -241,7 +241,7 @@ function DebtByAge({ client }: { client: Client }) {
   if (!year || toMinor(client.outstanding) === 0n) return null
   return (
     <Panel>
-      <PanelHeader title="Долг по срокам" />
+      <PanelHeader title={t(common.debtByAge)} />
       <div className="px-4 pt-1 pb-2 md:px-5">
         <AgingBar aging={year.aging} />
         <div className="mt-2">
@@ -259,14 +259,16 @@ function Facts({ client }: { client: Client }) {
   const isOwner = useSession().data?.user?.role === 'owner'
   return (
     <Panel>
-      <PanelHeader title="Сведения" />
+      <PanelHeader title={t(common.details)} />
       <div className="px-4 pb-4 text-sm md:px-5">
         {client.note ? (
           <p className="text-neutral-tone mb-3 whitespace-pre-line">{client.note}</p>
         ) : null}
         <dl className="grid gap-1.5">
-          {isOwner ? <Line label="Менеджер">{client.manager.name}</Line> : null}
-          <Line label="Клиент с">{formatDate(toIso(new Date(client.created_at)))}</Line>
+          {isOwner ? <Line label={t(common.manager)}>{client.manager.name}</Line> : null}
+          <Line label={t(common.clientSince)}>
+            {formatDate(toIso(new Date(client.created_at)))}
+          </Line>
         </dl>
       </div>
     </Panel>
@@ -282,7 +284,7 @@ function PhoneView({ client }: { client: Client }) {
           <ClientActions client={client} />
         </ActionRow>
       </Panel>
-      <CardTabs label="Подробности о клиенте" tabs={clientTabs(client, { hasChart: true })} />
+      <CardTabs label={t(texts.about)} tabs={clientTabs(client, { hasChart: true })} />
     </div>
   )
 }
@@ -325,7 +327,7 @@ function WideView({ client }: { client: Client }) {
   const chart = !year ? (
     loading
   ) : months && isActive(months) ? (
-    <Turnover months={months} title={isPanoramic ? 'Динамика за год' : 'Динамика за полгода'} />
+    <Turnover months={months} title={t(isPanoramic ? texts.yearTrend : texts.halfYearTrend)} />
   ) : null
   const payments = year?.recent_payments.length ? (
     <RecentPayments payments={year.recent_payments.slice(0, isPanoramic ? 6 : 4)} />

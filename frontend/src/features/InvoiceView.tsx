@@ -21,7 +21,10 @@ import { PayoffChart } from '@/components/charts'
 import { type Column, HeaderRow, useColumns } from '@/components/DataTable'
 import { MoreMenu } from '@/components/Menu'
 import { CardSkeleton } from '@/components/skeletons'
-import { dueHint, formatDate, plural, todayIso } from '@/lib/dates'
+import { count, t } from '@/i18n'
+import { common, units } from '@/i18n/messages/common'
+import { invoiceCard } from '@/i18n/messages/invoice'
+import { dueHint, formatDate, todayIso } from '@/lib/dates'
 import { useIsPanoramic, useIsWide } from '@/lib/hooks'
 import { methodLabel } from '@/lib/labels'
 import { formatMoney, percent, toMinor } from '@/lib/money'
@@ -54,7 +57,9 @@ function Summary({ invoice }: { invoice: InvoiceDetail }) {
           <div className="min-w-0 @3xl:flex-1">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <StatusChip status={invoice.status} />
-              <span className="text-muted text-sm">Счёт № {invoice.number}</span>
+              <span className="text-muted text-sm">
+                {t(common.invoiceNumber, { number: invoice.number })}
+              </span>
             </div>
             <h1 className="mt-2 text-lg leading-snug font-semibold tracking-tight md:text-xl">
               {invoice.title}
@@ -67,23 +72,37 @@ function Summary({ invoice }: { invoice: InvoiceDetail }) {
         </div>
         <dl className="bg-separator border-separator grid grid-cols-2 gap-px *:content-center @max-[80rem]:border-t @xl:grid-cols-4 @[80rem]:border-l">
           <Fact
-            label={isOpen ? 'Осталось' : isRefunded ? 'Возврат оформлен на' : 'Остаток'}
-            note={isOpen ? `${100 - Math.floor(share)}% суммы` : undefined}
+            label={
+              isOpen
+                ? t(invoiceCard.left)
+                : isRefunded
+                  ? t(invoiceCard.refundedOn)
+                  : t(common.balance)
+            }
+            note={
+              isOpen ? t(invoiceCard.shareOfAmount, { share: 100 - Math.floor(share) }) : undefined
+            }
           >
             {isOpen || isRefunded ? (
               <LiveMoney value={isOpen ? invoice.balance : invoice.paid_amount} />
             ) : (
-              <span className="text-success-tone">Оплачено</span>
+              <span className="text-success-tone">{t(common.paid)}</span>
             )}
           </Fact>
-          <Fact label="Оплачено" note={`${Math.floor(share)}% суммы`}>
+          <Fact
+            label={t(common.paid)}
+            note={t(invoiceCard.shareOfAmount, { share: Math.floor(share) })}
+          >
             <LiveMoney value={invoice.paid_amount} />
           </Fact>
-          <Fact label="Сумма счёта" note={`выставлен ${formatDate(invoice.issued_on)}`}>
+          <Fact
+            label={t(invoiceCard.invoiceAmount)}
+            note={t(invoiceCard.issuedOn, { date: formatDate(invoice.issued_on) })}
+          >
             <Money value={invoice.amount} />
           </Fact>
           <Fact
-            label="Оплатить до"
+            label={t(common.payBy)}
             note={
               isOpen ? (
                 <span className={cx(invoice.days_overdue > 0 && 'text-danger-tone font-medium')}>
@@ -129,7 +148,7 @@ function Payoff({ invoice }: { invoice: InvoiceDetail }) {
   const isOpen = isOpenInvoice(invoice)
   return (
     <Panel className="flex max-h-[clamp(20rem,50dvh,38rem)] flex-1 flex-col overflow-visible">
-      <PanelHeader title="Погашение" note="остаток по дням" />
+      <PanelHeader title={t(invoiceCard.payoff)} note={t(invoiceCard.balanceByDay)} />
       <PayoffChart
         className="min-h-[clamp(10rem,24dvh,20rem)] flex-1 px-4 pt-3 pb-4 md:px-5"
         amount={invoice.amount}
@@ -148,12 +167,12 @@ interface PaymentLine extends Payment {
 }
 
 const voidedNote = (payment: Payment) =>
-  `Аннулирована: ${payment.void_reason} (${payment.voided_by})`
+  t(invoiceCard.voided, { reason: payment.void_reason, author: payment.voided_by ?? '' })
 
-const PAYMENT_COLUMNS: Column<PaymentLine>[] = [
+const paymentColumns = (): Column<PaymentLine>[] => [
   {
     id: 'payment',
-    header: 'Дата и способ',
+    header: t(invoiceCard.dateAndMethod),
     size: 13,
     isText: true,
     cell: (payment) => (
@@ -173,7 +192,7 @@ const PAYMENT_COLUMNS: Column<PaymentLine>[] = [
   },
   {
     id: 'date',
-    header: 'Дата',
+    header: t(common.date),
     size: 7.5,
     step: 2,
     replaces: 'payment',
@@ -185,14 +204,14 @@ const PAYMENT_COLUMNS: Column<PaymentLine>[] = [
   },
   {
     id: 'method',
-    header: 'Способ',
+    header: t(common.method),
     size: 7.5,
     step: 2,
     cell: (payment) => <span className="text-neutral-tone">{methodLabel(payment.method)}</span>,
   },
   {
     id: 'note',
-    header: 'Комментарий',
+    header: t(common.comment),
     size: 11,
     isText: true,
     step: 2,
@@ -205,7 +224,7 @@ const PAYMENT_COLUMNS: Column<PaymentLine>[] = [
   },
   {
     id: 'author',
-    header: 'Внёс',
+    header: t(invoiceCard.recordedBy),
     size: 9.5,
     isText: true,
     step: 2,
@@ -213,7 +232,7 @@ const PAYMENT_COLUMNS: Column<PaymentLine>[] = [
   },
   {
     id: 'amount',
-    header: 'Сумма',
+    header: t(common.amount),
     size: 8.5,
     align: 'right',
     cell: (payment) => (
@@ -225,7 +244,7 @@ const PAYMENT_COLUMNS: Column<PaymentLine>[] = [
   },
   {
     id: 'left',
-    header: 'Остаток после',
+    header: t(invoiceCard.balanceAfter),
     size: 9,
     step: 1,
     align: 'right',
@@ -233,7 +252,7 @@ const PAYMENT_COLUMNS: Column<PaymentLine>[] = [
       left === undefined ? (
         <span className="text-muted">—</span>
       ) : toMinor(left) === 0n ? (
-        <span className="text-success-tone">закрыт</span>
+        <span className="text-success-tone">{t(invoiceCard.closed)}</span>
       ) : (
         <MoneyCell value={left} className="text-neutral-tone" />
       ),
@@ -242,12 +261,12 @@ const PAYMENT_COLUMNS: Column<PaymentLine>[] = [
 
 function PaymentsTable({ invoice }: { invoice: InvoiceDetail }) {
   const { voidPayment } = useActions()
-  const { ref, columns, colgroup } = useColumns(PAYMENT_COLUMNS, () => 3.5)
+  const { ref, columns, colgroup } = useColumns(paymentColumns(), () => 3.5)
   const left = balancesAfter(invoice)
   return (
     <table
       ref={ref}
-      aria-label="Оплаты"
+      aria-label={t(common.payments)}
       className="w-full table-fixed border-separate border-spacing-0 text-sm"
     >
       {colgroup}
@@ -267,7 +286,7 @@ function PaymentsTable({ invoice }: { invoice: InvoiceDetail }) {
                   size="sm"
                   variant="ghost"
                   className="text-muted hover:text-danger-tone ml-auto flex"
-                  aria-label={`Аннулировать оплату ${formatMoney(payment.amount)}`}
+                  aria-label={t(invoiceCard.voidPayment, { amount: formatMoney(payment.amount) })}
                   onPress={() => voidPayment(payment)}
                 >
                   <Ban />
@@ -286,8 +305,8 @@ function Payments({ invoice }: { invoice: InvoiceDetail }) {
   return (
     <Panel>
       <PanelHeader
-        title="Оплаты"
-        note={active.length ? plural(active.length, 'платёж', 'платежа', 'платежей') : undefined}
+        title={t(common.payments)}
+        note={active.length ? count(active.length, units.payment) : undefined}
       />
       {invoice.payments.length ? <PaymentsTable invoice={invoice} /> : <NoPayments />}
     </Panel>
@@ -299,7 +318,7 @@ function OtherInvoices({ invoice }: { invoice: InvoiceDetail }) {
   if (!rows.length) return null
   return (
     <Panel>
-      <PanelHeader title="Другие неоплаченные счета клиента" note={rows.length} />
+      <PanelHeader title={t(invoiceCard.otherUnpaidOfClient)} note={rows.length} />
       <InvoiceTable invoices={rows.slice(0, 5)} heading="title" />
     </Panel>
   )
@@ -334,19 +353,19 @@ export function InvoiceView({ id }: { id: number }) {
             </ActionRow>
           ) : null}
         </Panel>
-        <CardTabs label="Подробности счёта" tabs={invoiceTabs(invoice)} />
+        <CardTabs label={t(invoiceCard.details)} tabs={invoiceTabs(invoice)} />
       </div>
     )
   }
   const client = (
     <Panel>
-      <PanelHeader title="Клиент" />
+      <PanelHeader title={t(common.client)} />
       <ClientFacts invoice={invoice} />
     </Panel>
   )
   const history = (
     <Panel className="@4xl:flex-1">
-      <PanelHeader title="История" />
+      <PanelHeader title={t(common.history)} />
       <History events={invoice.events} />
     </Panel>
   )

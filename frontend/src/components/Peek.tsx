@@ -2,6 +2,9 @@ import { Button, Drawer } from '@heroui/react'
 import { ArrowLeft, Maximize2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
+import { shell } from '@/i18n/messages/shell'
 import { ClientQuick } from '@/features/ClientQuick'
 import { InvoiceQuick } from '@/features/InvoiceQuick'
 import { PEEK_KINDS, type PeekKind, useIsWide, usePeek } from '@/lib/hooks'
@@ -44,7 +47,7 @@ export function PeekHost() {
         <Button
           isIconOnly
           variant="ghost"
-          aria-label="Назад"
+          aria-label={t(common.back)}
           className="-ml-2"
           onPress={() => void navigate(-1)}
         >
@@ -56,14 +59,14 @@ export function PeekHost() {
         {current ? (
           <Link
             to={`/${current.kind}s/${current.id}`}
-            aria-label="Открыть страницу"
-            title="Открыть страницу"
+            aria-label={t(shell.openPage)}
+            title={t(shell.openPage)}
             className="text-muted hover:text-foreground hover:bg-default grid size-9 place-items-center rounded-lg transition-colors pointer-coarse:size-11"
           >
             <Maximize2 className="size-4" aria-hidden />
           </Link>
         ) : null}
-        <Button isIconOnly variant="ghost" aria-label="Закрыть" onPress={close}>
+        <Button isIconOnly variant="ghost" aria-label={t(common.close)} onPress={close}>
           <X />
         </Button>
       </>

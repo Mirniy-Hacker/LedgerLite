@@ -4,24 +4,27 @@ import { useInvoices, useSession } from '@/api/queries'
 import type { InvoiceState } from '@/api/types'
 import { cx, EmptyNote, LoadError, Panel, RowsSkeleton } from '@/components/bits'
 import { MoreButton } from '@/components/MoreButton'
-import { type SortOption, Toolbar } from '@/components/Toolbar'
+import { Toolbar } from '@/components/Toolbar'
 import { useActions } from '@/features/actions'
 import { InvoiceTable } from '@/features/InvoiceTable'
+import { type Message, t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
+import { invoiceList } from '@/i18n/messages/lists'
 import { useManagerFilter } from '@/lib/filters'
 import { useParam, useSearchParam } from '@/lib/hooks'
 import { INVOICE_STATES } from '@/lib/labels'
 
-const SORTS: SortOption[] = [
-  { id: '-issued_on', label: 'Сначала новые' },
-  { id: 'issued_on', label: 'Сначала старые' },
-  { id: 'due_on', label: 'Ближайший срок' },
-  { id: '-due_on', label: 'Дальний срок' },
-  { id: '-balance', label: 'Больший остаток' },
-  { id: 'balance', label: 'Меньший остаток' },
-  { id: '-amount', label: 'Большая сумма' },
-  { id: 'amount', label: 'Меньшая сумма' },
-  { id: 'client', label: 'Клиент, А–Я' },
-  { id: '-client', label: 'Клиент, Я–А' },
+const SORTS: { id: string; label: Message }[] = [
+  { id: '-issued_on', label: invoiceList.newest },
+  { id: 'issued_on', label: invoiceList.oldest },
+  { id: 'due_on', label: invoiceList.dueSoonest },
+  { id: '-due_on', label: invoiceList.dueLatest },
+  { id: '-balance', label: invoiceList.largestBalance },
+  { id: 'balance', label: invoiceList.smallestBalance },
+  { id: '-amount', label: invoiceList.largestAmount },
+  { id: 'amount', label: invoiceList.smallestAmount },
+  { id: 'client', label: invoiceList.clientAz },
+  { id: '-client', label: invoiceList.clientZa },
 ]
 
 export function InvoicesPage() {
@@ -45,25 +48,25 @@ export function InvoicesPage() {
   return (
     <>
       <Toolbar
-        title="Счета"
+        title={t(common.invoices)}
         count={invoices.data?.pages[0].count}
-        search={{ label: 'Клиент, номер или назначение', ...search }}
+        search={{ label: t(invoiceList.search), ...search }}
         filters={[
           {
             id: 'state',
-            label: 'Статус счёта',
+            label: t(invoiceList.invoiceStatus),
             value: state,
             onChange: setState,
-            options: INVOICE_STATES,
+            options: INVOICE_STATES.map(({ id, label }) => ({ id, label: t(label) })),
             isInline: true,
           },
           ...filters,
         ]}
-        sorting={{ ...sorting, options: SORTS }}
+        sorting={{ ...sorting, options: SORTS.map(({ id, label }) => ({ id, label: t(label) })) }}
       >
         <Button onPress={() => createInvoice()}>
           <Plus />
-          Новый счёт
+          {t(common.newInvoice)}
         </Button>
       </Toolbar>
 
@@ -83,14 +86,14 @@ export function InvoicesPage() {
         ) : (
           <EmptyNote
             icon={ReceiptText}
-            title={isFiltered ? 'Ничего не нашлось' : 'Счетов пока нет'}
+            title={t(isFiltered ? common.nothingFound : invoiceList.empty)}
             action={
               isFiltered ? undefined : (
-                <Button onPress={() => createInvoice()}>Создать первый счёт</Button>
+                <Button onPress={() => createInvoice()}>{t(invoiceList.createFirst)}</Button>
               )
             }
           >
-            {isFiltered ? 'Попробуйте другой статус или запрос.' : undefined}
+            {isFiltered ? t(invoiceList.tryOther) : undefined}
           </EmptyNote>
         )}
       </Panel>

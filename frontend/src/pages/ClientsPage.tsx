@@ -15,23 +15,26 @@ import {
 import { type Column, DataTable, useRowEvents } from '@/components/DataTable'
 import { MoreMenu } from '@/components/Menu'
 import { MoreButton } from '@/components/MoreButton'
-import { type SortOption, Toolbar } from '@/components/Toolbar'
+import { Toolbar } from '@/components/Toolbar'
 import { useActions } from '@/features/actions'
 import { PhoneLink } from '@/features/InvoiceTable'
 import { useClientMenu } from '@/features/menus'
+import { type Message, rich, t } from '@/i18n'
+import { clients as texts } from '@/i18n/messages/clients'
+import { common } from '@/i18n/messages/common'
 import { useManagerFilter } from '@/lib/filters'
 import { useIsWide, useParam, usePeek, useSearchParam } from '@/lib/hooks'
 import { toMinor } from '@/lib/money'
 
-const SORTS: SortOption[] = [
-  { id: 'name', label: 'Название, А–Я' },
-  { id: '-name', label: 'Название, Я–А' },
-  { id: '-outstanding', label: 'Больший долг' },
-  { id: 'outstanding', label: 'Меньший долг' },
-  { id: '-overdue', label: 'Большая просрочка' },
-  { id: 'overdue', label: 'Меньшая просрочка' },
-  { id: '-invoices_count', label: 'Больше счетов' },
-  { id: 'invoices_count', label: 'Меньше счетов' },
+const SORTS: { id: string; label: Message }[] = [
+  { id: 'name', label: texts.nameAsc },
+  { id: '-name', label: texts.nameDesc },
+  { id: '-outstanding', label: texts.debtDesc },
+  { id: 'outstanding', label: texts.debtAsc },
+  { id: '-overdue', label: texts.overdueDesc },
+  { id: 'overdue', label: texts.overdueAsc },
+  { id: '-invoices_count', label: texts.invoicesDesc },
+  { id: 'invoices_count', label: texts.invoicesAsc },
 ]
 
 const quiet = 'text-neutral-tone block truncate'
@@ -51,7 +54,7 @@ function columnsFor(showManager: boolean): Column<Client>[] {
   const columns: (Column<Client> | false)[] = [
     {
       id: 'name',
-      header: 'Клиент',
+      header: t(common.client),
       size: 14,
       isText: true,
       sort: 'name',
@@ -60,14 +63,14 @@ function columnsFor(showManager: boolean): Column<Client>[] {
         <>
           {name(client)}
           <span className="text-muted block truncate text-xs">
-            {client.contact_person || client.email || 'Без контактного лица'}
+            {client.contact_person || client.email || t(texts.noContact)}
           </span>
         </>
       ),
     },
     {
       id: 'client',
-      header: 'Клиент',
+      header: t(common.client),
       size: 14,
       isText: true,
       sort: 'name',
@@ -78,7 +81,7 @@ function columnsFor(showManager: boolean): Column<Client>[] {
     },
     {
       id: 'contact',
-      header: 'Контактное лицо',
+      header: t(common.contactPerson),
       size: 10,
       isText: true,
       step: 4,
@@ -87,14 +90,14 @@ function columnsFor(showManager: boolean): Column<Client>[] {
     },
     {
       id: 'phone',
-      header: 'Телефон',
+      header: t(common.phone),
       size: 11,
       step: 2,
       cell: (client) => <PhoneLink phone={client.phone} />,
     },
     {
       id: 'email',
-      header: 'Почта',
+      header: t(common.email),
       size: 12.5,
       isText: true,
       step: 5,
@@ -112,7 +115,7 @@ function columnsFor(showManager: boolean): Column<Client>[] {
     },
     showManager && {
       id: 'manager',
-      header: 'Менеджер',
+      header: t(common.manager),
       size: 9.5,
       isText: true,
       step: 3,
@@ -120,7 +123,7 @@ function columnsFor(showManager: boolean): Column<Client>[] {
     },
     {
       id: 'note',
-      header: 'Заметка',
+      header: t(common.note),
       size: 18,
       isText: true,
       step: 6,
@@ -135,7 +138,7 @@ function columnsFor(showManager: boolean): Column<Client>[] {
     },
     {
       id: 'invoices',
-      header: 'Счета',
+      header: t(common.invoices),
       size: 6.5,
       step: 1,
       align: 'right',
@@ -143,13 +146,13 @@ function columnsFor(showManager: boolean): Column<Client>[] {
       cell: (client) => (
         <span className="tabular-nums">
           {client.open_invoices_count}
-          <span className="text-muted"> из {client.invoices_count}</span>
+          <span className="text-muted"> {t(texts.ofTotal, { total: client.invoices_count })}</span>
         </span>
       ),
     },
     {
       id: 'outstanding',
-      header: 'Долг',
+      header: t(common.debt),
       size: 8.5,
       align: 'right',
       sort: 'outstanding',
@@ -157,7 +160,7 @@ function columnsFor(showManager: boolean): Column<Client>[] {
     },
     {
       id: 'overdue',
-      header: 'Просрочено',
+      header: t(common.overdue),
       size: 8.5,
       align: 'right',
       sort: 'overdue',
@@ -188,7 +191,7 @@ function ClientListItem({ client, showManager }: { client: Client; showManager: 
       {hasDebt ? (
         <Money value={client.outstanding} className="self-start text-right font-semibold" />
       ) : (
-        <span className="text-muted self-start">Долгов нет</span>
+        <span className="text-muted self-start">{t(texts.noDebt)}</span>
       )}
       <div className="col-start-3 row-span-2 row-start-1">
         <MoreMenu {...menu} className="size-11" />
@@ -197,14 +200,14 @@ function ClientListItem({ client, showManager }: { client: Client; showManager: 
         <span className="min-w-0 truncate">
           {[client.contact_person, showManager && client.manager.name]
             .filter(Boolean)
-            .join(' · ') || 'Без контактного лица'}
+            .join(' · ') || t(texts.noContact)}
         </span>
         {toMinor(client.overdue) > 0n ? (
           <span className="text-danger-tone shrink-0">
-            просрочено <Money value={client.overdue} />
+            {rich(texts.overdueAmount, { amount: <Money value={client.overdue} /> })}
           </span>
         ) : hasDebt ? (
-          <span className="shrink-0">в срок</span>
+          <span className="shrink-0">{t(texts.debtNotDue)}</span>
         ) : null}
       </div>
     </li>
@@ -217,12 +220,12 @@ function ClientQuickAction({ client }: { client: Client }) {
     <Button
       size="sm"
       variant="ghost"
-      aria-label={`Новый счёт для ${client.name}`}
+      aria-label={t(texts.newInvoiceFor, { client: client.name })}
       className="text-accent-soft-foreground min-w-8 px-0 @5xl:px-2.5"
       onPress={() => createInvoice(client)}
     >
       <FilePlus2 />
-      <span className="hidden @5xl:inline">Счёт</span>
+      <span className="hidden @5xl:inline">{t(common.invoice)}</span>
     </Button>
   )
 }
@@ -250,15 +253,18 @@ export function ClientsPage() {
   return (
     <>
       <Toolbar
-        title="Клиенты"
+        title={t(common.clients)}
         count={clients.data?.pages[0].count}
-        search={{ label: 'Название, контакт или телефон', ...search }}
+        search={{ label: t(texts.searchBy), ...search }}
         filters={filters}
-        sorting={{ ...sorting, options: SORTS }}
+        sorting={{
+          ...sorting,
+          options: SORTS.map(({ id, label }) => ({ id, label: t(label) })),
+        }}
       >
         <Button onPress={createClient}>
           <Plus />
-          Новый клиент
+          {t(common.newClient)}
         </Button>
       </Toolbar>
 
@@ -270,19 +276,17 @@ export function ClientsPage() {
         ) : !rows.length ? (
           <EmptyNote
             icon={Users}
-            title={isFiltered ? 'Никого не нашлось' : 'Клиентов пока нет'}
+            title={t(isFiltered ? texts.nobodyFound : texts.noClientsYet)}
             action={
-              isFiltered ? undefined : (
-                <Button onPress={createClient}>Добавить первого клиента</Button>
-              )
+              isFiltered ? undefined : <Button onPress={createClient}>{t(texts.addFirst)}</Button>
             }
           >
-            {isFiltered ? 'Проверьте запрос или выберите другого менеджера.' : undefined}
+            {isFiltered ? t(texts.nobodyFoundNote) : undefined}
           </EmptyNote>
         ) : isWide ? (
           <div className="@container">
             <DataTable
-              label="Клиенты"
+              label={t(common.clients)}
               columns={columnsFor(showManager)}
               rows={rows}
               rowKey={(client) => client.id}

@@ -57,6 +57,7 @@ MIDDLEWARE = [
     "config.middleware.SecurityHeadersMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -109,7 +110,14 @@ AUTH_PASSWORD_VALIDATORS = [
     )
 ]
 
-LANGUAGE_CODE = "ru"
+# The SPA names its language in Accept-Language; this one answers everybody else.
+LANGUAGE_CODE = "uk"
+LANGUAGES = [("uk", "Українська"), ("en", "English"), ("ru", "Русский")]
+# The texts in the code are Russian; their translations are in locale/.
+LOCALE_PATHS = [BASE_DIR / "locale"]
+# Nothing sets this cookie. Under its common name another Django project on the same
+# host, such as localhost, could override the language the SPA asks for.
+LANGUAGE_COOKIE_NAME = "ledgerlite_language"
 USE_I18N = True
 USE_TZ = True
 # Decides when a due date becomes overdue.

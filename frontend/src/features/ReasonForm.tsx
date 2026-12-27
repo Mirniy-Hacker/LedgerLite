@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { Field, FormError, SubmitButton, useFormErrors } from '@/components/fields'
+import { t } from '@/i18n'
+import { forms } from '@/i18n/messages/forms'
 
 /** Corrections that change money always leave a written reason in the history. */
 export function ReasonForm({
@@ -25,7 +27,7 @@ export function ReasonForm({
       className="grid grid-cols-1 gap-4"
       onSubmit={(event) => {
         event.preventDefault()
-        if (errors.set({ reason: !reason.trim() && 'Укажите причину' }) || isSent) return
+        if (errors.set({ reason: !reason.trim() && t(forms.enterReason) }) || isSent) return
         setSent(true)
         onSubmit(reason.trim(), (error) => {
           setSent(false)
@@ -35,7 +37,7 @@ export function ReasonForm({
     >
       <div className="text-neutral-tone text-sm leading-relaxed">{children}</div>
       <Field
-        label="Причина"
+        label={t(forms.reason)}
         value={reason}
         onChange={(value) => {
           setReason(value)

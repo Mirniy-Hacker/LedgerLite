@@ -5,6 +5,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.http import Http404
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from accounts.models import Role, User
 from crm.access import clients_for, invoices_for, payments_for, require_owner
@@ -19,6 +20,7 @@ from crm.models import (
     Payment,
     PaymentMethod,
 )
+from crm.wording import SEPARATOR, describe_change, format_amount
 
 MANUAL_STATUSES = (InvoiceStatus.ISSUED, InvoiceStatus.AWAITING)
 
@@ -26,11 +28,11 @@ MANUAL_STATUSES = (InvoiceStatus.ISSUED, InvoiceStatus.AWAITING)
 # --- Helpers ---------------------------------------------------------------
 
 
-def _get_or_404(queryset, pk, message="Запись не найдена или недоступна."):
+def _get_or_404(queryset, pk):
     try:
         return queryset.get(pk=pk)
     except queryset.model.DoesNotExist:
-        raise Http404(message) from None
+        raise Http404 from None  # worded in crm.errors
 
 
 def _lock_client(actor, client_id):
@@ -77,7 +79,7 @@ def _apply_payments(invoice):
 def _reject_if_refunded(invoice):
     if invoice.status == InvoiceStatus.REFUNDED:
         raise Conflict(
-            "invoice_refunded", "По счёту оформлен возврат. Изменения и оплаты недоступны."
+            "invoice_refunded", _("По счёту оформлен возврат. Изменения и оплаты недоступны.")
         )
 
 
@@ -88,13 +90,13 @@ def _resolve_manager(actor, manager_id):
     """Managers always work under their own name; the owner picks someone."""
     if not actor.is_owner:
         if manager_id not in (None, actor.pk):
-            raise Forbidden("Назначать другого ответственного может только владелец.")
+            raise Forbidden(_("Назначать другого ответственного может только владелец."))
         return actor
     if manager_id is None:
-        raise BusinessError("manager_required", "Выберите ответственного.", field="manager")
+        raise BusinessError("manager_required", _("Выберите ответственного."), field="manager")
     manager = User.objects.filter(pk=manager_id, role=Role.MANAGER, is_active=True).first()
     if manager is None:
-        raise BusinessError("manager_invalid", "Такого менеджера нет.", field="manager")
+        raise BusinessError("manager_invalid", _("Такого менеджера нет."), field="manager")
     return manager
 
 
@@ -131,7 +133,7 @@ def update_client(actor, client_id, *, manager_id=None, **fields):
 def _check_dates(issued_on, due_on):
     if due_on < issued_on:
         raise BusinessError(
-            "due_before_issue", "Срок оплаты не может быть раньше даты счёта.", field="due_on"
+            "due_before_issue", _("Срок оплаты не может быть раньше даты счёта."), field="due_on"
         )
 
 
@@ -152,12 +154,15 @@ def create_invoice(
     try:
         client = _lock_client(actor, client_id)
     except Http404:
-        raise BusinessError("client_invalid", "Клиент не найден.", field="client") from None
+        raise BusinessError("client_invalid", _("Клиент не найден."), field="client") from None
     if manager_id is not None and manager_id != client.manager_id:
         raise BusinessError(
             "manager_mismatch",
-            f"Клиента ведёт {client.manager.display_name}. "
-            "Чтобы сменить ответственного, передайте клиента другому менеджеру.",
+            _(
+                "Клиента ведёт %(name)s. "
+                "Чтобы сменить ответственного, передайте клиента другому менеджеру."
+            )
+            % {"name": client.manager.display_name},
             field="manager",
         )
     issued_on = issued_on or timezone.localdate()
@@ -170,7 +175,7 @@ def create_invoice(
             if same and existing.client_id == client.pk:
                 return existing
             raise Conflict(
-                "idempotency_conflict", "Счёт уже создан с другими данными. Обновите страницу."
+                "idempotency_conflict", _("Счёт уже создан с другими данными. Обновите страницу.")
             )
     try:
         with transaction.atomic():
@@ -186,7 +191,7 @@ def create_invoice(
             )
     except IntegrityError:
         # The same key was used for another client at the same moment.
-        raise Conflict("idempotency_conflict", "Эта операция уже выполнена.") from None
+        raise Conflict("idempotency_conflict", _("Эта операция уже выполнена.")) from None
     invoice.number = f"{issued_on.year}-{invoice.pk:04d}"
     invoice.save(update_fields=["number"])
     _record(invoice, EventKind.CREATED, actor, amount=amount)
@@ -201,20 +206,7 @@ def update_invoice(actor, invoice_id, **fields):
     for name, value in fields.items():
         previous = getattr(invoice, name)
         if previous != value:
-            label = {
-                "title": "назначение",
-                "amount": "сумма",
-                "issued_on": "дата счёта",
-                "due_on": "срок оплаты",
-            }[name]
-            if name == "title":
-                changes.append(f"{label} обновлено")
-            else:
-                old, new = (
-                    v.strftime("%d.%m.%Y") if hasattr(v, "strftime") else str(v)
-                    for v in (previous, value)
-                )
-                changes.append(f"{label}: {old} → {new}")
+            changes.append(describe_change(name, previous, value))
             setattr(invoice, name, value)
     if not changes:
         return invoice
@@ -222,14 +214,19 @@ def update_invoice(actor, invoice_id, **fields):
     if invoice.amount < invoice.paid_amount:
         raise BusinessError(
             "amount_below_paid",
-            f"Сумма не может быть меньше уже оплаченной: {invoice.paid_amount}.",
+            _("Сумма не может быть меньше уже оплаченной: %(amount)s.")
+            % {"amount": format_amount(invoice.paid_amount)},
             field="amount",
         )
     from_status = invoice.status
     invoice.status = _status_from_payments(invoice)
     invoice.save()
     _record(
-        invoice, EventKind.UPDATED, actor, from_status=from_status, comment="; ".join(changes)
+        invoice,
+        EventKind.UPDATED,
+        actor,
+        from_status=from_status,
+        comment=SEPARATOR.join(changes),
     )
     return invoice
 
@@ -243,21 +240,21 @@ def set_invoice_status(actor, invoice_id, status, comment=""):
     """
     # Role first: a manager gets a refusal whatever the invoice or its state.
     if status == InvoiceStatus.REFUNDED:
-        require_owner(actor, "Оформить возврат может только владелец.")
+        require_owner(actor, _("Оформить возврат может только владелец."))
     invoice = _lock_invoice(actor, invoice_id)
     if status == invoice.status:
         return invoice
     if status in (InvoiceStatus.PARTIAL, InvoiceStatus.PAID):
         raise BusinessError(
             "status_automatic",
-            "Этот статус ставится автоматически по внесённым оплатам.",
+            _("Этот статус ставится автоматически по внесённым оплатам."),
             field="status",
         )
     if status == InvoiceStatus.REFUNDED:
         return _refund(actor, invoice, comment)
     _reject_if_refunded(invoice)
     if invoice.paid_amount > 0:
-        raise Conflict("status_automatic", "По счёту есть оплаты: статус ведётся автоматически.")
+        raise Conflict("status_automatic", _("По счёту есть оплаты: статус ведётся автоматически."))
     from_status, invoice.status = invoice.status, status
     invoice.save(update_fields=["status", "updated_at"])
     _record(invoice, EventKind.STATUS_CHANGED, actor, from_status=from_status, comment=comment)
@@ -267,9 +264,9 @@ def set_invoice_status(actor, invoice_id, status, comment=""):
 def _refund(actor, invoice, comment):
     """Accounting status only: no money moves and payments stay in the history."""
     if invoice.paid_amount <= 0:
-        raise Conflict("nothing_to_refund", "По счёту нет оплат, возвращать нечего.")
+        raise Conflict("nothing_to_refund", _("По счёту нет оплат, возвращать нечего."))
     if not comment:
-        raise BusinessError("reason_required", "Укажите причину возврата.", field="comment")
+        raise BusinessError("reason_required", _("Укажите причину возврата."), field="comment")
     from_status, invoice.status = invoice.status, InvoiceStatus.REFUNDED
     invoice.save(update_fields=["status", "updated_at"])
     _record(
@@ -285,10 +282,10 @@ def _refund(actor, invoice, comment):
 
 @transaction.atomic
 def cancel_refund(actor, invoice_id, comment=""):
-    require_owner(actor, "Отменить возврат может только владелец.")
+    require_owner(actor, _("Отменить возврат может только владелец."))
     invoice = _lock_invoice(actor, invoice_id)
     if invoice.status != InvoiceStatus.REFUNDED:
-        raise Conflict("not_refunded", "По счёту нет оформленного возврата.")
+        raise Conflict("not_refunded", _("По счёту нет оформленного возврата."))
     _apply_payments(invoice)
     _record(
         invoice,
@@ -311,7 +308,8 @@ def _replayed_payment(invoice, key, amount, paid_on, method, note):
     same = (existing.invoice_id, existing.amount, existing.paid_on, existing.method, existing.note)
     if same != (invoice.pk, amount, paid_on, method, note):
         raise Conflict(
-            "idempotency_conflict", "Эта операция уже выполнена с другими данными. Обновите страницу."
+            "idempotency_conflict",
+            _("Эта операция уже выполнена с другими данными. Обновите страницу."),
         )
     return existing
 
@@ -337,20 +335,22 @@ def add_payment(
 
     _reject_if_refunded(invoice)
     if amount <= 0:
-        raise BusinessError("amount_invalid", "Сумма должна быть больше нуля.", field="amount")
+        raise BusinessError("amount_invalid", _("Сумма должна быть больше нуля."), field="amount")
     if paid_on > timezone.localdate():
-        raise BusinessError("date_in_future", "Дата оплаты ещё не наступила.", field="paid_on")
+        raise BusinessError("date_in_future", _("Дата оплаты ещё не наступила."), field="paid_on")
     if invoice.balance <= 0:
-        raise Conflict("already_paid", "Счёт уже полностью оплачен.")
+        raise Conflict("already_paid", _("Счёт уже полностью оплачен."))
     if amount > invoice.balance:
         raise BusinessError(
-            "overpayment", f"Больше остатка по счёту: {invoice.balance}.", field="amount"
+            "overpayment",
+            _("Больше остатка по счёту: %(amount)s.") % {"amount": format_amount(invoice.balance)},
+            field="amount",
         )
     if not allow_similar and invoice.payments.filter(
         voided_at=None, amount=amount, paid_on=paid_on
     ).exists():
         raise Conflict(
-            "similar_payment", "Оплата на такую же сумму и дату уже внесена. Внести ещё одну?"
+            "similar_payment", _("Оплата на такую же сумму и дату уже внесена. Внести ещё одну?")
         )
 
     from_status = invoice.status
@@ -367,7 +367,7 @@ def add_payment(
             )
     except IntegrityError:
         # The same key was used for another invoice at the same moment.
-        raise Conflict("idempotency_conflict", "Эта операция уже выполнена.") from None
+        raise Conflict("idempotency_conflict", _("Эта операция уже выполнена.")) from None
     _apply_payments(invoice)
     _record(
         invoice,
@@ -387,9 +387,9 @@ def void_payment(actor, payment_id, reason):
     payment.refresh_from_db()  # it may have changed while we waited for the lock
     _reject_if_refunded(invoice)
     if payment.is_voided:
-        raise Conflict("already_voided", "Эта оплата уже аннулирована.")
+        raise Conflict("already_voided", _("Эта оплата уже аннулирована."))
     if not reason:
-        raise BusinessError("reason_required", "Укажите причину.", field="reason")
+        raise BusinessError("reason_required", _("Укажите причину."), field="reason")
     payment.voided_at = timezone.now()
     payment.voided_by = actor
     payment.void_reason = reason

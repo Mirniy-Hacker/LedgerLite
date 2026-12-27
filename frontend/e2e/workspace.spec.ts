@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { panel, signIn } from './helpers'
 
 test('a panel opens over the list and leaves filters and position alone', async ({ page }) => {
-  await signIn(page, 'owner')
+  await signIn(page, 'owner', 'ru')
   await page.goto('/invoices?sort=-balance')
   const names = page.getByRole('main').getByRole('link')
   await expect(names.nth(9)).toBeVisible()
@@ -32,7 +32,7 @@ test('a panel opens over the list and leaves filters and position alone', async 
 })
 
 test('filters live in one menu and can be reset', async ({ page }) => {
-  await signIn(page, 'owner')
+  await signIn(page, 'owner', 'ru')
   await page.goto('/invoices?state=paid')
   const count = async () => page.getByRole('main').locator('tbody tr, li').count()
   await expect.poll(count).toBeGreaterThan(0)
@@ -47,7 +47,7 @@ test('filters live in one menu and can be reset', async ({ page }) => {
 
 test('the right mouse button offers the actions of a row', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'needs a mouse')
-  await signIn(page, 'manager')
+  await signIn(page, 'manager', 'ru')
   await page.goto('/invoices?state=overdue')
   await page.locator('tbody tr').first().click({ button: 'right', position: { x: 300, y: 20 } })
   await expect(page.getByRole('menuitem', { name: 'Посмотреть клиента' })).toBeVisible()
@@ -58,7 +58,7 @@ test('the right mouse button offers the actions of a row', async ({ page }, info
 
 test('columns stay aligned whether or not a row can be paid', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'tables are for wide screens')
-  await signIn(page, 'owner')
+  await signIn(page, 'owner', 'ru')
   for (const width of [768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/invoices')
@@ -80,7 +80,7 @@ test('columns stay aligned whether or not a row can be paid', async ({ page }, i
 
 test('the sidebar collapses to icons and stays that way', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'phones have a bottom bar')
-  await signIn(page, 'manager')
+  await signIn(page, 'manager', 'ru')
   const width = () => page.locator('aside').evaluate((element) => element.clientWidth)
   await page.getByRole('button', { name: 'Свернуть панель' }).click()
   await expect.poll(width).toBeLessThan(70)
@@ -91,7 +91,7 @@ test('the sidebar collapses to icons and stays that way', async ({ page }, info)
 
 test('the overview fits one desktop screen, whatever its height', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'phones scroll a little')
-  await signIn(page, 'owner')
+  await signIn(page, 'owner', 'ru')
   for (const [width, height] of [[1366, 768], [1440, 900], [1920, 1080], [3440, 1440], [1366, 640]]) {
     await page.setViewportSize({ width, height })
     await page.goto('/overview')
@@ -112,7 +112,7 @@ test('the overview fits one desktop screen, whatever its height', async ({ page 
 
 test('wide monitors are used from edge to edge', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'needs a wide screen')
-  await signIn(page, 'owner')
+  await signIn(page, 'owner', 'ru')
   await page.setViewportSize({ width: 3440, height: 1440 })
   for (const path of ['/overview', '/debts', '/invoices', '/clients', '/invoices/1', '/clients/1']) {
     await page.goto(path)
@@ -125,7 +125,7 @@ test('wide monitors are used from edge to edge', async ({ page }, info) => {
 })
 
 test('a side panel keeps its actions in view and scrolls in one place', async ({ page }) => {
-  await signIn(page, 'owner')
+  await signIn(page, 'owner', 'ru')
   await page.goto('/debts')
   await page.getByRole('main').locator('a[href*="invoice="], a[href*="client="]').first().click()
   const card = panel(page)

@@ -73,7 +73,9 @@ class InvoiceTests(ApiTestCase):
         self.assertError(response, 400, "amount_below_paid", "amount")
         response = self.as_anna.patch(url, {"amount": "400.00"}, format="json")
         self.assertEqual((response.data["status"], response.data["balance"]), ("paid", "0.00"))
-        response = self.as_anna.patch(url, {"amount": "500.00"}, format="json")
+        response = self.as_anna.patch(
+            url, {"amount": "500.00"}, format="json", headers={"Accept-Language": "en"}
+        )
         self.assertEqual((response.data["status"], response.data["balance"]), ("partial", "100.00"))
         self.assertIn("400.00 → 500.00", response.data["events"][0]["comment"])
 

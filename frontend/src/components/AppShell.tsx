@@ -10,6 +10,9 @@ import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { useAnalytics } from '@/api/queries'
+import { t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
+import { shell } from '@/i18n/messages/shell'
 import { ActionsProvider } from '@/features/actions'
 import { PEEK_KINDS, useMediaQuery } from '@/lib/hooks'
 import { AccountMenu } from './AccountMenu'
@@ -20,10 +23,10 @@ import { ContextMenuProvider } from './Menu'
 import { PeekHost } from './Peek'
 
 const NAV = [
-  { to: '/overview', label: 'Обзор', icon: LayoutDashboard },
-  { to: '/debts', label: 'Задолженности', short: 'Долги', icon: Wallet },
-  { to: '/invoices', label: 'Счета', icon: ReceiptText },
-  { to: '/clients', label: 'Клиенты', icon: Users },
+  { to: '/overview', label: shell.overview, icon: LayoutDashboard },
+  { to: '/debts', label: shell.debts, short: shell.debtsShort, icon: Wallet },
+  { to: '/invoices', label: common.invoices, icon: ReceiptText },
+  { to: '/clients', label: common.clients, icon: Users },
 ]
 
 /** Each section keeps its filters while you are elsewhere; its own link resets them. */
@@ -80,17 +83,17 @@ function Sidebar({ linkTo }: { linkTo: (to: string) => string }) {
     >
       <Link
         to="/overview"
-        aria-label="LedgerLite, на главную"
+        aria-label={t(shell.home)}
         className="flex h-16 shrink-0 items-center rounded-lg px-1"
       >
         <Logo isMark={isCollapsed} />
       </Link>
-      <nav aria-label="Разделы" className="grid gap-0.5">
+      <nav aria-label={t(shell.sections)} className="grid gap-0.5">
         {NAV.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={linkTo(to)}
-            aria-label={label}
+            aria-label={t(label)}
             className={({ isActive }) =>
               cx(
                 item,
@@ -111,16 +114,16 @@ function Sidebar({ linkTo }: { linkTo: (to: string) => string }) {
                 ) : null}
                 <Icon className="relative size-4.5 shrink-0" strokeWidth={1.9} aria-hidden />
                 {isCollapsed ? (
-                  <Tip>{label}</Tip>
+                  <Tip>{t(label)}</Tip>
                 ) : (
-                  <span className="relative min-w-0 flex-1 truncate">{label}</span>
+                  <span className="relative min-w-0 flex-1 truncate">{t(label)}</span>
                 )}
                 {to === '/debts' && overdue ? (
                   isCollapsed ? (
                     <span className="border-surface absolute top-1.5 right-1.5 size-2 rounded-full border bg-[var(--aging-3)]" />
                   ) : (
                     <span
-                      title="Просроченных счетов"
+                      title={t(shell.overdueInvoices)}
                       className="bg-danger-tone-soft text-danger-tone relative rounded-md px-1.5 text-xs leading-5 tabular-nums"
                     >
                       {overdue}
@@ -137,11 +140,11 @@ function Sidebar({ linkTo }: { linkTo: (to: string) => string }) {
           <button
             type="button"
             onClick={toggle}
-            aria-label={isCollapsed ? 'Развернуть панель' : 'Свернуть панель'}
+            aria-label={t(isCollapsed ? shell.expandPanel : shell.collapsePanel)}
             className={cx(item, 'text-muted hover:bg-surface-secondary hover:text-foreground cursor-pointer')}
           >
             <Toggle className="size-4.5 shrink-0" strokeWidth={1.9} aria-hidden />
-            {isCollapsed ? <Tip>Развернуть панель</Tip> : 'Свернуть'}
+            {isCollapsed ? <Tip>{t(shell.expandPanel)}</Tip> : t(shell.collapse)}
           </button>
         ) : null}
         <div className="border-separator border-t pt-2">
@@ -165,12 +168,12 @@ function BottomBar({ linkTo }: { linkTo: (to: string) => string }) {
       }
     >
       <Icon className="size-5" strokeWidth={1.9} aria-hidden />
-      {short ?? label}
+      {t(short ?? label)}
     </NavLink>
   ))
   return (
     <div className="border-border bg-surface fixed inset-x-0 bottom-0 z-20 border-t px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:hidden">
-      <nav aria-label="Разделы" className="flex items-center">
+      <nav aria-label={t(shell.sections)} className="flex items-center">
         {items.slice(0, 2)}
         <div className="flex flex-1 justify-center">
           <CreateMenu inBar />

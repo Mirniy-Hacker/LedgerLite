@@ -4,7 +4,10 @@ import { useManagers, useSaveInvoice, useSession } from '@/api/queries'
 import type { Client, Invoice } from '@/api/types'
 import { Choice, Field, FormError, SubmitButton, useFormErrors } from '@/components/fields'
 import { QuickPick } from '@/components/Quick'
-import { addDays, todayIso } from '@/lib/dates'
+import { t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
+import { forms } from '@/i18n/messages/forms'
+import { addDays, days, todayIso } from '@/lib/dates'
 import { formatMoney, parseAmount, toInput, toMinor } from '@/lib/money'
 import { uuid } from '@/lib/uuid'
 import { ClientPicker } from './ClientPicker'
@@ -46,22 +49,22 @@ export function InvoiceForm({
   function submit() {
     const parsed = parseAmount(amount)
     const invalid = errors.set({
-      client: !invoice && !client && 'Выберите клиента',
-      title: !title.trim() && 'Укажите, за что счёт',
+      client: !invoice && !client && t(forms.selectClient),
+      title: !title.trim() && t(forms.enterInvoiceFor),
       amount: !parsed
-        ? 'Введите сумму больше нуля, например 12 500'
+        ? t(forms.invalidInvoiceAmount)
         : !!invoice &&
           toMinor(parsed) < toMinor(invoice.paid_amount) &&
-          `Уже оплачено ${formatMoney(invoice.paid_amount)}, сумма не может быть меньше`,
-      issued_on: !issuedOn && 'Укажите дату',
-      due_on: !dueOn ? 'Укажите срок' : dueOn < issuedOn && 'Раньше даты счёта',
+          t(forms.belowPaid, { amount: formatMoney(invoice.paid_amount) }),
+      issued_on: !issuedOn && t(forms.enterDate),
+      due_on: !dueOn ? t(forms.enterDueDate) : dueOn < issuedOn && t(forms.beforeInvoiceDate),
     })
     if (invalid || !parsed || save.isPending || save.isSuccess) return
-    const common = { title: title.trim(), amount: parsed, issued_on: issuedOn, due_on: dueOn }
+    const values = { title: title.trim(), amount: parsed, issued_on: issuedOn, due_on: dueOn }
     // Only what was changed here, so a colleague's simultaneous edit survives.
     const changes = Object.fromEntries(
-      Object.entries(common).filter(
-        ([name, value]) => value !== invoice?.[name as keyof typeof common],
+      Object.entries(values).filter(
+        ([name, value]) => value !== invoice?.[name as keyof typeof values],
       ),
     )
     if (invoice && !Object.keys(changes).length) return onDone(invoice)
@@ -69,7 +72,7 @@ export function InvoiceForm({
       invoice
         ? changes
         : {
-            ...common,
+            ...values,
             client: client!.id,
             sent,
             idempotency_key: key,
@@ -77,7 +80,9 @@ export function InvoiceForm({
           },
       {
         onSuccess: (saved) => {
-          toast.success(invoice ? 'Счёт обновлён' : `Счёт № ${saved.number} создан`)
+          toast.success(
+            invoice ? t(forms.invoiceUpdated) : t(forms.invoiceCreated, { number: saved.number }),
+          )
           onDone(saved)
         },
         onError: (error) => errors.fromServer(error, FIELDS),
@@ -99,7 +104,7 @@ export function InvoiceForm({
         <>
           {isOwner ? (
             <Choice
-              label="Ответственный менеджер"
+              label={t(forms.responsibleManager)}
               value={manager ?? client?.manager.id ?? BY_CLIENT}
               onChange={(value) => {
                 edit('manager', setManager)(value || null)
@@ -107,7 +112,7 @@ export function InvoiceForm({
                 if (value && client && client.manager.id !== value) setClient(null)
               }}
               options={[
-                { id: BY_CLIENT, label: 'Любой, определится по клиенту' },
+                { id: BY_CLIENT, label: t(forms.managerByClient) },
                 ...(managers.data ?? [])
                   .filter((item) => item.is_active || item.id === client?.manager.id)
                   .map((item) => ({ id: item.id, label: item.name })),
@@ -124,28 +129,28 @@ export function InvoiceForm({
         </>
       )}
       <Field
-        label="За что счёт"
+        label={t(forms.invoiceFor)}
         value={title}
         onChange={edit('title', setTitle)}
         error={errors.fields.title}
         maxLength={200}
-        placeholder="Например, поддержка сайта за январь"
+        placeholder={t(forms.invoiceForExample)}
         required
       />
       <Field
-        label="Сумма"
+        label={t(common.amount)}
         value={amount}
         onChange={edit('amount', setAmount)}
         error={errors.fields.amount}
         inputMode="decimal"
         inputClassName="text-lg! font-semibold tabular-nums"
-        placeholder="0,00"
+        placeholder={t(forms.amountExample)}
         required
       />
       <div className="grid grid-cols-1 gap-2.5">
         <div className="grid grid-cols-2 gap-3">
           <Field
-            label="Дата счёта"
+            label={t(forms.invoiceDate)}
             type="date"
             value={issuedOn}
             onChange={edit('issued_on', setIssuedOn)}
@@ -153,7 +158,7 @@ export function InvoiceForm({
             required
           />
           <Field
-            label="Оплатить до"
+            label={t(common.payBy)}
             type="date"
             value={dueOn}
             min={issuedOn}
@@ -164,7 +169,7 @@ export function InvoiceForm({
         </div>
         <QuickPick
           options={TERMS.map((term) => ({
-            label: `${term} дней`,
+            label: days(term),
             isActive: !!issuedOn && dueOn === addDays(issuedOn, term),
             onPick: () => issuedOn && edit('due_on', setDueOn)(addDays(issuedOn, term)),
           }))}
@@ -176,14 +181,12 @@ export function InvoiceForm({
             <Checkbox.Control>
               <Checkbox.Indicator />
             </Checkbox.Control>
-            Счёт уже у клиента, ждём оплаты
+            {t(forms.alreadySent)}
           </Checkbox.Content>
         </Checkbox>
       )}
       <FormError>{errors.general}</FormError>
-      <SubmitButton request={save}>
-        {invoice ? 'Сохранить' : 'Создать счёт'}
-      </SubmitButton>
+      <SubmitButton request={save}>{t(invoice ? common.save : forms.createInvoice)}</SubmitButton>
     </form>
   )
 }

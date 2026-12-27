@@ -1,9 +1,19 @@
 from decimal import Decimal
 
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from accounts.serializers import ManagerSerializer
-from crm.models import Client, Invoice, InvoiceEvent, InvoiceStatus, Payment, PaymentMethod
+from crm.models import (
+    Client,
+    EventKind,
+    Invoice,
+    InvoiceEvent,
+    InvoiceStatus,
+    Payment,
+    PaymentMethod,
+)
+from crm.wording import localize_changes
 
 
 class StrictSerializer(serializers.Serializer):
@@ -15,7 +25,7 @@ class StrictSerializer(serializers.Serializer):
             unknown = set(data) - set(self.fields)
             if unknown:
                 raise serializers.ValidationError(
-                    {name: "Это поле нельзя изменить." for name in sorted(unknown)}
+                    {name: _("Это поле нельзя изменить.") for name in sorted(unknown)}
                 )
         return super().to_internal_value(data)
 
@@ -37,7 +47,7 @@ class ClientInput(StrictSerializer):
         max_length=40,
         required=False,
         allow_blank=True,
-        error_messages={"invalid": "Телефон может содержать только цифры и знаки + ( ) -"},
+        error_messages={"invalid": _("Телефон может содержать только цифры и знаки + ( ) -")},
     )
     email = serializers.EmailField(required=False, allow_blank=True)
     note = serializers.CharField(max_length=2000, required=False, allow_blank=True)
@@ -164,6 +174,7 @@ class PaymentOutput(serializers.ModelSerializer):
 
 class EventOutput(serializers.ModelSerializer):
     actor = serializers.CharField(source="actor.display_name")
+    comment = serializers.SerializerMethodField()
 
     class Meta:
         model = InvoiceEvent
@@ -177,6 +188,12 @@ class EventOutput(serializers.ModelSerializer):
             "comment",
             "created_at",
         )
+
+    def get_comment(self, event):
+        # Every other comment was typed by a person or consists of names.
+        if event.kind == EventKind.UPDATED:
+            return localize_changes(event.comment)
+        return event.comment
 
 
 class InvoiceDetailOutput(InvoiceOutput):

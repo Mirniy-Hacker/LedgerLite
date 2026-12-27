@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.contrib.auth import authenticate, login, logout
 from django.http import HttpResponse
 from django.utils.decorators import method_decorator
+from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -40,7 +41,7 @@ class LoginView(APIView):
         serializer.is_valid(raise_exception=True)
         user = authenticate(request, **serializer.validated_data)
         if user is None:
-            raise BusinessError("invalid_credentials", "Неверный логин или пароль.")
+            raise BusinessError("invalid_credentials", _("Неверный логин или пароль."))
         login(request, user)
         return Response(session_payload(user))
 
@@ -53,7 +54,7 @@ def admin_login(request):
             throttle().allow_request(request, None) for throttle in LoginView.throttle_classes
         ]
         if not all(allowed):
-            return HttpResponse("Слишком много попыток. Подождите минуту.", status=429)
+            return HttpResponse(_("Слишком много попыток. Подождите минуту."), status=429)
     return admin.site.login(request)
 
 

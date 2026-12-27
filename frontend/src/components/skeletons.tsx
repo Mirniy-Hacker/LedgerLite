@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
 import { Skeleton } from '@heroui/react'
 import { Panel, RowsSkeleton } from './bits'
 
@@ -26,7 +28,7 @@ export function OverviewSkeleton() {
   return (
     <div
       aria-busy="true"
-      aria-label="Загрузка"
+      aria-label={t(common.loading)}
       className="grid grid-cols-1 gap-3 md:gap-4 lg:h-[calc(100dvh-5rem)] lg:min-h-[34rem] lg:grid-rows-[auto_minmax(0,1.15fr)_minmax(0,1fr)] min-[2200px]:grid-rows-[auto_minmax(0,1fr)_minmax(0,1fr)]"
     >
       <FiguresSkeleton />
@@ -58,7 +60,7 @@ export function OverviewSkeleton() {
 /** An invoice or a client: the summary first, then the rows of a tab. */
 export function CardSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Загрузка">
+    <div aria-busy="true" aria-label={t(common.loading)}>
       <div className="grid gap-2.5 px-4 pt-2 pb-4 md:px-5">
         <Skeleton className="h-5 w-3/5 rounded-md" />
         <Skeleton className="h-4 w-2/5 rounded-md" />

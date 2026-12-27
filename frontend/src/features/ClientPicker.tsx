@@ -2,6 +2,9 @@ import { Autocomplete, FieldError, Label, ListBox, SearchField } from '@heroui/r
 import { useState } from 'react'
 import { useClients } from '@/api/queries'
 import type { Client } from '@/api/types'
+import { t } from '@/i18n'
+import { clients as texts } from '@/i18n/messages/clients'
+import { common } from '@/i18n/messages/common'
 import { useDebounced } from '@/lib/hooks'
 
 /** Searches on the server, so it works the same with ten clients or ten thousand. */
@@ -24,7 +27,7 @@ export function ClientPicker({
     <Autocomplete
       fullWidth
       allowsEmptyCollection
-      placeholder="Выберите клиента"
+      placeholder={t(texts.selectClient)}
       value={value?.id ?? null}
       onChange={(key) => {
         const picked = items.find((client) => client.id === key)
@@ -33,7 +36,7 @@ export function ClientPicker({
       }}
       isInvalid={!!error}
     >
-      <Label>Клиент</Label>
+      <Label>{t(common.client)}</Label>
       <Autocomplete.Trigger>
         {/* The chosen client may be missing from the current search results. */}
         <Autocomplete.Value>
@@ -44,10 +47,10 @@ export function ClientPicker({
       <FieldError>{error}</FieldError>
       <Autocomplete.Popover>
         <Autocomplete.Filter inputValue={search} onInputChange={setSearch}>
-          <SearchField autoFocus aria-label="Найти клиента" variant="secondary">
+          <SearchField autoFocus aria-label={t(texts.findClient)} variant="secondary">
             <SearchField.Group>
               <SearchField.SearchIcon />
-              <SearchField.Input placeholder="Название, телефон или почта" />
+              <SearchField.Input placeholder={t(texts.pickerSearchBy)} />
               <SearchField.ClearButton />
             </SearchField.Group>
           </SearchField>
@@ -56,7 +59,7 @@ export function ClientPicker({
             items={items}
             renderEmptyState={() => (
               <p className="text-muted px-3 py-6 text-center text-sm">
-                {clients.isFetching ? 'Ищем…' : 'Клиенты не найдены'}
+                {t(clients.isFetching ? texts.searching : texts.notFound)}
               </p>
             )}
           >
@@ -69,7 +72,7 @@ export function ClientPicker({
           </ListBox>
           {clients.hasNextPage ? (
             <p className="text-muted px-3 pt-2 pb-1 text-sm">
-              Показаны первые {items.length}. Уточните поиск.
+              {t(texts.firstShown, { shown: items.length })}
             </p>
           ) : null}
         </Autocomplete.Filter>

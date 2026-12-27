@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
+import { t } from '@/i18n'
+import { shell } from '@/i18n/messages/shell'
 import { useRoom } from '@/lib/hooks'
 import { cx } from './bits'
 import { type MenuEntry, MoreMenu, useContextMenu } from './Menu'
@@ -150,7 +152,7 @@ export function HeaderRow<T>({
           )
         })}
         <th scope="col" className="cell">
-          <span className="sr-only">Действия</span>
+          <span className="sr-only">{t(shell.actions)}</span>
         </th>
       </tr>
     </thead>

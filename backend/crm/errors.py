@@ -2,6 +2,7 @@
 
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
+from django.utils.translation import gettext as _
 from rest_framework import exceptions, status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
@@ -11,6 +12,7 @@ class BusinessError(Exception):
     """A rule was violated. The message is written for the person using the app."""
 
     def __init__(self, code, message, *, field=None, status_code=status.HTTP_400_BAD_REQUEST):
+        message = str(message)  # a lazy translation is fixed in the current language
         super().__init__(message)
         self.code = code
         self.message = message
@@ -31,7 +33,7 @@ class Conflict(BusinessError):
 def _first_message(value):
     while isinstance(value, (list, dict)) and value:
         value = value[0] if isinstance(value, list) else next(iter(value.values()))
-    return str(value) if value else "Некорректное значение."
+    return str(value) if value else _("Некорректное значение.")
 
 
 def api_exception_handler(exc, context):
@@ -48,14 +50,14 @@ def api_exception_handler(exc, context):
         detail = exc.detail if isinstance(exc.detail, dict) else {"non_field_errors": exc.detail}
         fields = {key: _first_message(value) for key, value in detail.items()}
         general = fields.pop("non_field_errors", None)
-        message = general or "Проверьте заполнение полей."
+        message = general or _("Проверьте заполнение полей.")
         response.data = {"code": "invalid", "message": message, "fields": fields}
         return response
 
     if isinstance(exc, Http404):
-        code, message = "not_found", "Запись не найдена или недоступна."
+        code, message = "not_found", _("Запись не найдена или недоступна.")
     elif isinstance(exc, PermissionDenied):
-        code, message = "forbidden", "Недостаточно прав."
+        code, message = "forbidden", _("Недостаточно прав.")
     else:
         code = exc.get_codes() if isinstance(exc.get_codes(), str) else "error"
         message = _first_message(exc.detail)

@@ -4,6 +4,9 @@ import type { Invoice } from '@/api/types'
 import { cx, DueLabel, Money, MoneyCell, PeekLink, StatusChip } from '@/components/bits'
 import { type Column, DataTable, type Sorting, useRowEvents } from '@/components/DataTable'
 import { MoreMenu } from '@/components/Menu'
+import { rich, t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
+import { invoiceList } from '@/i18n/messages/lists'
 import { dueHint, formatDate } from '@/lib/dates'
 import { useIsWide, usePeek } from '@/lib/hooks'
 import { STATUS } from '@/lib/labels'
@@ -25,7 +28,7 @@ export function PayButton({
     <Button
       size="sm"
       variant="outline"
-      aria-label={`Внести оплату по счёту № ${invoice.number}`}
+      aria-label={t(invoiceList.payInvoice, { number: invoice.number })}
       className={cx(
         'text-accent-soft-foreground bg-accent-soft hover:bg-accent-soft-hover min-w-8 border-transparent px-0',
         !isIcon && '@5xl:px-2.5',
@@ -34,7 +37,7 @@ export function PayButton({
       onPress={() => pay(invoice)}
     >
       <HandCoins />
-      {isIcon ? null : <span className="hidden @5xl:inline">Оплата</span>}
+      {isIcon ? null : <span className="hidden @5xl:inline">{t(invoiceList.pay)}</span>}
     </Button>
   )
 }
@@ -82,8 +85,12 @@ export function InvoiceName({ invoice, heading }: { invoice: Invoice; heading: H
         </span>
       </PeekLink>
       <span className="text-muted block truncate text-xs">
-        № {invoice.number}
-        {byClient ? ` · ${invoice.title}` : ` · от ${formatDate(invoice.issued_on)}`}
+        {byClient
+          ? `${t(common.numberOf, { number: invoice.number })} · ${invoice.title}`
+          : t(invoiceList.numberAndDate, {
+              number: invoice.number,
+              date: formatDate(invoice.issued_on),
+            })}
       </span>
     </>
   )
@@ -103,104 +110,104 @@ const Text = ({ children, className }: { children: string; className?: string })
 const nameLink = 'hover:text-accent block truncate leading-5 font-medium transition-colors'
 
 /** The columns every list of invoices is made of; a list says in which step each one joins. */
-export const invoiceColumns = {
-  number: {
-    id: 'number',
-    header: '№',
-    size: 7,
-    cell: (invoice) => <span className={cx(quiet, 'tabular-nums')}>{invoice.number}</span>,
-  },
-  title: {
-    id: 'title',
-    header: 'Назначение',
-    size: 15,
-    isText: true,
-    cell: (invoice) => (
-      <PeekLink kind="invoice" id={invoice.id} className={nameLink}>
-        <span title={invoice.title}>{invoice.title}</span>
-      </PeekLink>
-    ),
-  },
-  issued: {
-    id: 'issued',
-    header: 'Выставлен',
-    size: 7.5,
-    sort: 'issued_on',
-    cell: (invoice) => (
-      <span className={cx(quiet, 'whitespace-nowrap')}>{formatDate(invoice.issued_on)}</span>
-    ),
-  },
-  status: {
-    id: 'status',
-    header: 'Статус',
-    size: 10.25,
-    cell: (invoice) => <StatusChip status={invoice.status} />,
-  },
-  due: {
-    id: 'due',
-    header: 'Оплатить до',
-    size: 9.75,
-    sort: 'due_on',
-    sortFirst: 'asc',
-    cell: (invoice) => <DueCell invoice={invoice} />,
-  },
-  dueDate: {
-    id: 'dueDate',
-    header: 'Оплатить до',
-    size: 8,
-    sort: 'due_on',
-    sortFirst: 'asc',
-    cell: (invoice) => (
-      <span className={cx('whitespace-nowrap', !isOpenInvoice(invoice) && 'text-muted')}>
-        {formatDate(invoice.due_on)}
-      </span>
-    ),
-  },
-  dueState: {
-    id: 'dueState',
-    header: 'До срока',
-    size: 10.5,
-    cell: (invoice) =>
-      isOpenInvoice(invoice) ? (
-        <span className={cx('whitespace-nowrap', dueTone(invoice))}>
-          {dueHint(invoice.due_on, invoice.days_overdue)}
-        </span>
-      ) : (
-        <span className="text-muted">—</span>
+export const invoiceColumns = () =>
+  ({
+    number: {
+      id: 'number',
+      header: t(invoiceList.number),
+      size: 7,
+      cell: (invoice) => <span className={cx(quiet, 'tabular-nums')}>{invoice.number}</span>,
+    },
+    title: {
+      id: 'title',
+      header: t(invoiceList.description),
+      size: 15,
+      isText: true,
+      cell: (invoice) => (
+        <PeekLink kind="invoice" id={invoice.id} className={nameLink}>
+          <span title={invoice.title}>{invoice.title}</span>
+        </PeekLink>
       ),
-  },
-  amount: {
-    id: 'amount',
-    header: 'Сумма',
-    size: 8.5,
-    align: 'right',
-    sort: 'amount',
-    cell: (invoice) => <MoneyCell value={invoice.amount} className={quiet} />,
-  },
-  paid: {
-    id: 'paid',
-    header: 'Оплачено',
-    size: 8.5,
-    align: 'right',
-    cell: (invoice) => <MoneyCell value={invoice.paid_amount} className={quiet} />,
-  },
-  balance: {
-    id: 'balance',
-    header: 'Остаток',
-    size: 8.5,
-    align: 'right',
-    sort: 'balance',
-    cell: (invoice) => <MoneyCell value={invoice.balance} className="font-semibold" />,
-  },
-} satisfies Record<string, InvoiceColumn>
-
-const c = invoiceColumns
+    },
+    issued: {
+      id: 'issued',
+      header: t(invoiceList.issuedOn),
+      size: 7.5,
+      sort: 'issued_on',
+      cell: (invoice) => (
+        <span className={cx(quiet, 'whitespace-nowrap')}>{formatDate(invoice.issued_on)}</span>
+      ),
+    },
+    status: {
+      id: 'status',
+      header: t(common.status),
+      size: 10.25,
+      cell: (invoice) => <StatusChip status={invoice.status} />,
+    },
+    due: {
+      id: 'due',
+      header: t(common.payBy),
+      size: 10.75,
+      sort: 'due_on',
+      sortFirst: 'asc',
+      cell: (invoice) => <DueCell invoice={invoice} />,
+    },
+    dueDate: {
+      id: 'dueDate',
+      header: t(common.payBy),
+      size: 8,
+      sort: 'due_on',
+      sortFirst: 'asc',
+      cell: (invoice) => (
+        <span className={cx('whitespace-nowrap', !isOpenInvoice(invoice) && 'text-muted')}>
+          {formatDate(invoice.due_on)}
+        </span>
+      ),
+    },
+    dueState: {
+      id: 'dueState',
+      header: t(invoiceList.timeLeft),
+      size: 11.25,
+      cell: (invoice) =>
+        isOpenInvoice(invoice) ? (
+          <span className={cx('whitespace-nowrap', dueTone(invoice))}>
+            {dueHint(invoice.due_on, invoice.days_overdue)}
+          </span>
+        ) : (
+          <span className="text-muted">—</span>
+        ),
+    },
+    amount: {
+      id: 'amount',
+      header: t(common.amount),
+      size: 8.5,
+      align: 'right',
+      sort: 'amount',
+      cell: (invoice) => <MoneyCell value={invoice.amount} className={quiet} />,
+    },
+    paid: {
+      id: 'paid',
+      header: t(common.paid),
+      size: 8.5,
+      align: 'right',
+      cell: (invoice) => <MoneyCell value={invoice.paid_amount} className={quiet} />,
+    },
+    balance: {
+      id: 'balance',
+      header: t(common.balance),
+      size: 8.5,
+      align: 'right',
+      sort: 'balance',
+      cell: (invoice) => <MoneyCell value={invoice.balance} className="font-semibold" />,
+    },
+  }) satisfies Record<string, InvoiceColumn>
 
 function allColumns(showManager: boolean): InvoiceColumn[] {
+  const c = invoiceColumns()
   const columns: (InvoiceColumn | false)[] = [
     {
       id: 'name',
-      header: 'Клиент и счёт',
+      header: t(invoiceList.clientAndInvoice),
       size: 14,
       isText: true,
       sort: 'client',
@@ -209,7 +216,7 @@ function allColumns(showManager: boolean): InvoiceColumn[] {
     },
     {
       id: 'client',
-      header: 'Клиент',
+      header: t(common.client),
       size: 14,
       isText: true,
       sort: 'client',
@@ -226,7 +233,7 @@ function allColumns(showManager: boolean): InvoiceColumn[] {
     { ...c.title, step: 4, cell: (invoice) => <Text className={quiet}>{invoice.title}</Text> },
     showManager && {
       id: 'manager',
-      header: 'Менеджер',
+      header: t(common.manager),
       size: 9.5,
       isText: true,
       step: 3,
@@ -234,7 +241,7 @@ function allColumns(showManager: boolean): InvoiceColumn[] {
     },
     {
       id: 'phone',
-      header: 'Телефон',
+      header: t(common.phone),
       size: 11,
       step: 8,
       cell: (invoice) => <PhoneLink phone={invoice.client.phone} />,
@@ -251,46 +258,52 @@ function allColumns(showManager: boolean): InvoiceColumn[] {
   return columns.filter((column) => !!column)
 }
 
-const compactTitle: InvoiceColumn = {
+const compactTitle = (): InvoiceColumn => ({
   id: 'name',
-  header: 'Счёт',
+  header: t(common.invoice),
   size: 12,
   isText: true,
   cell: (invoice) => <InvoiceName invoice={invoice} heading="title" />,
-}
+})
 
 /** Within one client: no client, no phone, the purpose leads. */
-const OF_CLIENT: InvoiceColumn[] = [
-  compactTitle,
-  { ...c.title, step: 3, replaces: 'name' },
-  { ...c.number, step: 3 },
-  { ...c.issued, step: 3 },
-  { ...c.status, step: 1 },
-  c.due,
-  { ...c.dueDate, step: 5, replaces: 'due' },
-  { ...c.dueState, step: 5 },
-  { ...c.amount, step: 2 },
-  { ...c.paid, step: 4 },
-  c.balance,
-]
+function ofClientColumns(): InvoiceColumn[] {
+  const c = invoiceColumns()
+  return [
+    compactTitle(),
+    { ...c.title, step: 3, replaces: 'name' },
+    { ...c.number, step: 3 },
+    { ...c.issued, step: 3 },
+    { ...c.status, step: 1 },
+    c.due,
+    { ...c.dueDate, step: 5, replaces: 'due' },
+    { ...c.dueState, step: 5 },
+    { ...c.amount, step: 2 },
+    { ...c.paid, step: 4 },
+    c.balance,
+  ]
+}
 
 /** Nothing left to pay, so only what it was, when and for how much. */
-const CLOSED: InvoiceColumn[] = [
-  compactTitle,
-  { ...c.title, step: 2, replaces: 'name' },
-  { ...c.number, step: 2 },
-  { ...c.issued, step: 2 },
-  c.status,
-  { ...c.dueDate, step: 1 },
-  c.amount,
-]
+function closedColumns(): InvoiceColumn[] {
+  const c = invoiceColumns()
+  return [
+    compactTitle(),
+    { ...c.title, step: 2, replaces: 'name' },
+    { ...c.number, step: 2 },
+    { ...c.issued, step: 2 },
+    c.status,
+    { ...c.dueDate, step: 1 },
+    c.amount,
+  ]
+}
 
 /** What matters about an invoice right now, in a couple of words. */
 function InvoiceState({ invoice }: { invoice: Invoice }) {
   if (!isOpenInvoice(invoice)) {
     return (
       <span className={invoice.status === 'paid' ? 'text-success-tone' : 'text-refund-tone'}>
-        {STATUS[invoice.status].label}
+        {t(STATUS[invoice.status].label)}
       </span>
     )
   }
@@ -329,11 +342,13 @@ export function InvoiceListItem({
           <span className="@2xl:hidden">{state} · </span>
           {heading === 'client' ? (
             <>
-              <span className="hidden @2xl:inline">№ {invoice.number} · </span>
+              <span className="hidden @2xl:inline">
+                {t(common.numberOf, { number: invoice.number })} ·{' '}
+              </span>
               {invoice.title}
             </>
           ) : (
-            `№ ${invoice.number}`
+            t(common.numberOf, { number: invoice.number })
           )}
           {showManager ? ` · ${invoice.manager.name}` : ''}
         </p>
@@ -359,7 +374,7 @@ export function InvoiceListItem({
         />
         {invoice.status === 'partial' ? (
           <p className="text-muted text-xs leading-5">
-            из <Money value={invoice.amount} />
+            {rich(invoiceList.ofAmount, { amount: <Money value={invoice.amount} /> })}
           </p>
         ) : null}
       </div>
@@ -409,8 +424,14 @@ export function InvoiceTable({
   return (
     <div className="@container">
       <DataTable
-        label="Счета"
-        columns={isClosed ? CLOSED : heading === 'title' ? OF_CLIENT : allColumns(showManager)}
+        label={t(common.invoices)}
+        columns={
+          isClosed
+            ? closedColumns()
+            : heading === 'title'
+              ? ofClientColumns()
+              : allColumns(showManager)
+        }
         rows={invoices}
         rowKey={(invoice) => invoice.id}
         sorting={sorting}

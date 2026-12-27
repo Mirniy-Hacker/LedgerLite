@@ -1,5 +1,7 @@
 import { useManagers, useSession } from '@/api/queries'
 import type { Filter } from '@/components/Toolbar'
+import { t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
 import { useManagerParam } from './hooks'
 
 /** Only the owner has more than one manager to choose from. */
@@ -13,11 +15,11 @@ export function useManagerFilter(): { manager: number | null; filters: Filter[] 
     filters: [
       {
         id: 'manager',
-        label: 'Менеджер',
+        label: t(common.manager),
         value: manager ? String(manager) : '',
         onChange: (value) => setManager(Number(value) || null),
         options: [
-          { id: '', label: 'Все менеджеры' },
+          { id: '', label: t(common.allManagers) },
           ...(managers.data ?? []).map((item) => ({ id: String(item.id), label: item.name })),
         ],
       },

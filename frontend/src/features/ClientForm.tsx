@@ -3,6 +3,9 @@ import { useState } from 'react'
 import { useManagers, useSaveClient, useSession } from '@/api/queries'
 import type { Client } from '@/api/types'
 import { Choice, Field, FormError, SubmitButton, useFormErrors } from '@/components/fields'
+import { t } from '@/i18n'
+import { clients as texts } from '@/i18n/messages/clients'
+import { common } from '@/i18n/messages/common'
 
 const FIELDS = ['name', 'contact_person', 'phone', 'email', 'note', 'manager']
 
@@ -37,8 +40,8 @@ export function ClientForm({
 
   function submit() {
     const invalid = errors.set({
-      name: !form.name.trim() && 'Введите название или имя',
-      manager: isOwner && !manager && 'Выберите ответственного',
+      name: !form.name.trim() && t(texts.enterName),
+      manager: isOwner && !manager && t(texts.selectResponsible),
     })
     if (invalid || save.isPending || save.isSuccess) return
     // Only what was changed here, so a colleague's simultaneous edit survives.
@@ -49,7 +52,7 @@ export function ClientForm({
       { ...changes, ...(isOwner && manager !== client?.manager.id && { manager: manager! }) },
       {
         onSuccess: (saved) => {
-          toast.success(client ? 'Изменения сохранены' : `Клиент «${saved.name}» добавлен`)
+          toast.success(client ? t(texts.saved) : t(texts.added, { name: saved.name }))
           onDone(saved)
         },
         onError: (error) => errors.fromServer(error, FIELDS),
@@ -72,16 +75,22 @@ export function ClientForm({
         submit()
       }}
     >
-      <Field label="Компания или имя" {...bind('name')} maxLength={200} required />
-      <Field label="Контактное лицо" {...bind('contact_person')} maxLength={200} />
+      <Field label={t(texts.name)} {...bind('name')} maxLength={200} required />
+      <Field label={t(common.contactPerson)} {...bind('contact_person')} maxLength={200} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Телефон" type="tel" {...bind('phone')} maxLength={40} placeholder="+380" />
-        <Field label="Почта" type="email" {...bind('email')} />
+        <Field
+          label={t(common.phone)}
+          type="tel"
+          {...bind('phone')}
+          maxLength={40}
+          placeholder="+380"
+        />
+        <Field label={t(common.email)} type="email" {...bind('email')} />
       </div>
       {isOwner ? (
         <div className="grid grid-cols-1 gap-1.5">
           <Choice
-            label="Ответственный менеджер"
+            label={t(texts.responsible)}
             value={manager}
             onChange={(value) => {
               setManager(value)
@@ -91,23 +100,19 @@ export function ClientForm({
             error={errors.fields.manager}
           />
           {client && manager !== client.manager.id ? (
-            <p className="text-warning-tone text-sm">
-              Вместе с клиентом перейдут все его счета и оплаты.
-            </p>
+            <p className="text-warning-tone text-sm">{t(texts.managerChangeNote)}</p>
           ) : null}
         </div>
       ) : null}
       <Field
-        label="Заметка"
+        label={t(common.note)}
         {...bind('note')}
         maxLength={2000}
         multiline
-        placeholder="Например, как и когда клиент обычно платит"
+        placeholder={t(texts.notePlaceholder)}
       />
       <FormError>{errors.general}</FormError>
-      <SubmitButton request={save}>
-        {client ? 'Сохранить' : 'Добавить клиента'}
-      </SubmitButton>
+      <SubmitButton request={save}>{t(client ? common.save : texts.add)}</SubmitButton>
     </form>
   )
 }

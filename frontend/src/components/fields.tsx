@@ -3,6 +3,9 @@ import { Check, CircleAlert } from 'lucide-react'
 import { motion } from 'motion/react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { ApiError } from '@/api/http'
+import { t } from '@/i18n'
+import { common } from '@/i18n/messages/common'
+import { shell } from '@/i18n/messages/shell'
 
 interface FieldProps {
   label: string
@@ -77,7 +80,7 @@ export function Choice<T extends string | number>({
   onChange,
   options,
   error,
-  placeholder = 'Выберите',
+  placeholder = t(common.select),
   hideLabel,
   isDisabled,
   className,
@@ -187,7 +190,7 @@ export function useFormErrors() {
     fromServer(error: unknown, shown: string[]) {
       setAttempt((count) => count + 1)
       if (!(error instanceof ApiError)) {
-        setGeneral('Что-то пошло не так. Повторите попытку.')
+        setGeneral(t(shell.somethingWrong))
         return
       }
       setFields(error.fields)

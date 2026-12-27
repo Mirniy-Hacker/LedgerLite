@@ -3,6 +3,9 @@ import { createContext, type ReactNode, use, useMemo, useState } from 'react'
 import { useCancelRefund, useSetStatus, useVoidPayment } from '@/api/queries'
 import type { Client, Invoice, Payment } from '@/api/types'
 import { FormSheet } from '@/components/FormSheet'
+import { t } from '@/i18n'
+import { common, labels } from '@/i18n/messages/common'
+import { actions as texts } from '@/i18n/messages/forms'
 import { formatDate } from '@/lib/dates'
 import { usePeek } from '@/lib/hooks'
 import { formatMoney } from '@/lib/money'
@@ -44,22 +47,22 @@ export function useActions() {
 function titleOf(action: Action | null) {
   switch (action?.kind) {
     case 'payment':
-      return 'Внести оплату'
+      return t(common.recordPayment)
     case 'invoice':
-      return action.invoice ? 'Изменить счёт' : 'Новый счёт'
+      return t(action.invoice ? common.editInvoice : common.newInvoice)
     case 'client':
-      return action.client ? 'Изменить клиента' : 'Новый клиент'
+      return t(action.client ? common.editClient : common.newClient)
     case 'refund':
-      return 'Оформить возврат'
+      return t(common.recordRefund)
     case 'void':
-      return 'Аннулировать оплату'
+      return t(texts.voidPayment)
     default:
       return ''
   }
 }
 
 const showError = (error: unknown) =>
-  toast.danger(error instanceof Error ? error.message : 'Не получилось. Повторите попытку.')
+  toast.danger(error instanceof Error ? error.message : t(texts.failed))
 
 /** Every operation of the product, available from any screen, row and menu. */
 export function ActionsProvider({ children }: { children: ReactNode }) {
@@ -89,12 +92,12 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
       markSent: ({ id }) =>
         setStatus(
           { id, status: 'awaiting' },
-          { onSuccess: () => toast.success('Отмечено: ждём оплаты'), onError: showError },
+          { onSuccess: () => toast.success(t(texts.markedAwaiting)), onError: showError },
         ),
       markIssued: ({ id }) => setStatus({ id, status: 'issued' }, { onError: showError }),
       cancelRefund: ({ id }) =>
         cancelRefund(id, {
-          onSuccess: () => toast.success('Возврат отменён'),
+          onSuccess: () => toast.success(t(labels.eventRefundCancelled)),
           onError: showError,
         }),
     }
@@ -130,8 +133,8 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
       case 'refund':
         return (
           <ReasonForm
-            placeholder="Например, клиент отказался от услуги"
-            submitLabel={`Оформить возврат на ${formatMoney(action.invoice.paid_amount)}`}
+            placeholder={t(texts.refundExample)}
+            submitLabel={t(texts.refundOf, { amount: formatMoney(action.invoice.paid_amount) })}
             isPending={isRefunding}
             onSubmit={(comment, onError) =>
               setStatus(
@@ -139,22 +142,21 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
                 {
                   onSuccess: () => {
                     close()
-                    toast.success('Возврат оформлен')
+                    toast.success(t(texts.refundRecorded))
                   },
                   onError,
                 },
               )
             }
           >
-            Это отметка в учёте: деньги клиенту нужно вернуть отдельно, через банк или кассу. Счёт
-            закроется и уйдёт из задолженностей, а история оплат сохранится.
+            {t(texts.refundNote)}
           </ReasonForm>
         )
       case 'void':
         return (
           <ReasonForm
-            placeholder="Например, внесена дважды"
-            submitLabel="Аннулировать"
+            placeholder={t(texts.voidExample)}
+            submitLabel={t(texts.void)}
             isPending={isVoiding}
             onSubmit={(reason, onError) =>
               voidPayment(
@@ -162,15 +164,17 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
                 {
                   onSuccess: () => {
                     close()
-                    toast.success('Оплата аннулирована', { description: 'Остаток пересчитан' })
+                    toast.success(t(labels.eventVoided), { description: t(texts.balanceUpdated) })
                   },
                   onError,
                 },
               )
             }
           >
-            Оплата {formatMoney(action.payment.amount)} от {formatDate(action.payment.paid_on)}{' '}
-            перестанет учитываться, но останется в истории с пометкой.
+            {t(texts.voidNote, {
+              amount: formatMoney(action.payment.amount),
+              date: formatDate(action.payment.paid_on),
+            })}
           </ReasonForm>
         )
       default:

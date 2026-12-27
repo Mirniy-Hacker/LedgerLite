@@ -1,3 +1,6 @@
+import { getLanguage, t } from '@/i18n'
+import { shell } from '@/i18n/messages/shell'
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -37,6 +40,8 @@ export async function request<T>(
       credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
+        // The server words its refusals in the language of the interface.
+        'Accept-Language': getLanguage(),
         ...(method !== 'GET' && {
           'Content-Type': 'application/json',
           'X-CSRFToken': csrfToken(),
@@ -46,7 +51,7 @@ export async function request<T>(
     })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new ApiError(0, 'network', 'Нет связи с сервером. Проверьте интернет и повторите.')
+    throw new ApiError(0, 'network', t(shell.offline))
   }
 
   if (response.status === 204) return undefined as T
@@ -55,7 +60,7 @@ export async function request<T>(
     throw new ApiError(
       response.status,
       data?.code ?? 'error',
-      data?.message ?? 'Сервер не ответил как ожидалось. Повторите попытку.',
+      data?.message ?? t(shell.badResponse),
       data?.fields,
     )
   }
