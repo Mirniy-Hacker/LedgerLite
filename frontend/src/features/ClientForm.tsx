@@ -40,7 +40,7 @@ export function ClientForm({
       name: !form.name.trim() && 'Введите название или имя',
       manager: isOwner && !manager && 'Выберите ответственного',
     })
-    if (invalid || save.isPending) return
+    if (invalid || save.isPending || save.isSuccess) return
     // Only what was changed here, so a colleague's simultaneous edit survives.
     const changes = Object.fromEntries(
       Object.entries(form).filter(([name, value]) => value !== client?.[name as keyof typeof form]),
@@ -105,7 +105,7 @@ export function ClientForm({
         placeholder="Например, как и когда клиент обычно платит"
       />
       <FormError>{errors.general}</FormError>
-      <SubmitButton isPending={save.isPending}>
+      <SubmitButton request={save}>
         {client ? 'Сохранить' : 'Добавить клиента'}
       </SubmitButton>
     </form>

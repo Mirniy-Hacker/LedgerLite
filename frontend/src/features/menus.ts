@@ -25,14 +25,21 @@ export const isOpenInvoice = (invoice: Invoice) =>
 
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
 
-async function copy(text: string) {
+async function copy(text: string, message = `Скопировано: ${text}`) {
   try {
     await navigator.clipboard.writeText(text)
-    toast.success(`Скопировано: ${text}`)
+    toast.success(message)
   } catch {
     toast.danger('Не удалось скопировать')
   }
 }
+
+/** Everything needed to reach a client, a line each, ready for a messenger or a letter. */
+export const copyContacts = (client: Client) =>
+  copy(
+    [client.name, client.contact_person, client.phone, client.email].filter(Boolean).join('\n'),
+    'Контакты скопированы',
+  )
 
 /** One list of operations per record, whatever opens it: ⋮, right click or the card itself. */
 export function useInvoiceMenu({ inCard = false } = {}) {

@@ -17,7 +17,8 @@ import { MoreMenu } from '@/components/Menu'
 import { MoreButton } from '@/components/MoreButton'
 import { type SortOption, Toolbar } from '@/components/Toolbar'
 import { useActions } from '@/features/actions'
-import { telHref, useClientMenu } from '@/features/menus'
+import { PhoneLink } from '@/features/InvoiceTable'
+import { useClientMenu } from '@/features/menus'
 import { useManagerFilter } from '@/lib/filters'
 import { useIsWide, useParam, usePeek, useSearchParam } from '@/lib/hooks'
 import { toMinor } from '@/lib/money'
@@ -33,22 +34,31 @@ const SORTS: SortOption[] = [
   { id: 'invoices_count', label: 'Меньше счетов' },
 ]
 
+const quiet = 'text-neutral-tone block truncate'
+const nothing = <span className="text-muted">—</span>
+
+const name = (client: Client) => (
+  <PeekLink
+    kind="client"
+    id={client.id}
+    className="hover:text-accent block truncate leading-5 font-medium transition-colors"
+  >
+    <span title={client.name}>{client.name}</span>
+  </PeekLink>
+)
+
 function columnsFor(showManager: boolean): Column<Client>[] {
   const columns: (Column<Client> | false)[] = [
     {
       id: 'name',
       header: 'Клиент',
+      size: 14,
+      isText: true,
       sort: 'name',
       sortFirst: 'asc',
       cell: (client) => (
         <>
-          <PeekLink
-            kind="client"
-            id={client.id}
-            className="hover:text-accent block truncate leading-5 font-medium transition-colors"
-          >
-            {client.name}
-          </PeekLink>
+          {name(client)}
           <span className="text-muted block truncate text-xs">
             {client.contact_person || client.email || 'Без контактного лица'}
           </span>
@@ -56,33 +66,78 @@ function columnsFor(showManager: boolean): Column<Client>[] {
       ),
     },
     {
+      id: 'client',
+      header: 'Клиент',
+      size: 14,
+      isText: true,
+      sort: 'name',
+      sortFirst: 'asc',
+      step: 4,
+      replaces: 'name',
+      cell: name,
+    },
+    {
+      id: 'contact',
+      header: 'Контактное лицо',
+      size: 10,
+      isText: true,
+      step: 4,
+      cell: (client) =>
+        client.contact_person ? <span className={quiet}>{client.contact_person}</span> : nothing,
+    },
+    {
       id: 'phone',
       header: 'Телефон',
-      className: 'w-44 hidden @4xl:table-cell',
+      size: 11,
+      step: 2,
+      cell: (client) => <PhoneLink phone={client.phone} />,
+    },
+    {
+      id: 'email',
+      header: 'Почта',
+      size: 12.5,
+      isText: true,
+      step: 5,
       cell: (client) =>
-        client.phone ? (
+        client.email ? (
           <a
-            href={telHref(client.phone)}
-            className="text-neutral-tone hover:text-accent whitespace-nowrap tabular-nums transition-colors"
+            href={`mailto:${client.email}`}
+            className={cx(quiet, 'hover:text-accent transition-colors')}
           >
-            {client.phone}
+            {client.email}
           </a>
         ) : (
-          <span className="text-muted">—</span>
+          nothing
         ),
     },
     showManager && {
       id: 'manager',
       header: 'Менеджер',
-      className: 'w-44 hidden @5xl:table-cell',
-      cell: (client) => (
-        <span className="text-neutral-tone block truncate">{client.manager.name}</span>
-      ),
+      size: 9.5,
+      isText: true,
+      step: 3,
+      cell: (client) => <span className={quiet}>{client.manager.name}</span>,
+    },
+    {
+      id: 'note',
+      header: 'Заметка',
+      size: 18,
+      isText: true,
+      step: 6,
+      cell: (client) =>
+        client.note ? (
+          <span className="text-muted block truncate" title={client.note}>
+            {client.note}
+          </span>
+        ) : (
+          nothing
+        ),
     },
     {
       id: 'invoices',
       header: 'Счета',
-      className: 'w-28 hidden @2xl:table-cell',
+      size: 6.5,
+      step: 1,
       align: 'right',
       sort: 'invoices_count',
       cell: (client) => (
@@ -95,7 +150,7 @@ function columnsFor(showManager: boolean): Column<Client>[] {
     {
       id: 'outstanding',
       header: 'Долг',
-      className: 'w-36',
+      size: 8.5,
       align: 'right',
       sort: 'outstanding',
       cell: (client) => <MoneyCell value={client.outstanding} className="font-semibold" />,
@@ -103,7 +158,7 @@ function columnsFor(showManager: boolean): Column<Client>[] {
     {
       id: 'overdue',
       header: 'Просрочено',
-      className: 'w-36',
+      size: 8.5,
       align: 'right',
       sort: 'overdue',
       cell: (client) => (

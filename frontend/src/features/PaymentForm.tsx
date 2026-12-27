@@ -43,7 +43,7 @@ export function PaymentForm({ invoice, onDone }: { invoice: Invoice; onDone: () 
         : rest! < 0n && `Больше остатка: ${formatMoney(invoice.balance)}`,
       paid_on: !paidOn ? 'Укажите дату' : paidOn > todayIso() && 'Дата ещё не наступила',
     })
-    if (invalid || !parsed || payment.isPending) return
+    if (invalid || !parsed || payment.isPending || payment.isSuccess) return
     setSimilar('')
     payment.mutate(
       {
@@ -166,7 +166,7 @@ export function PaymentForm({ invoice, onDone }: { invoice: Invoice; onDone: () 
         </div>
       ) : null}
       <FormError>{errors.general}</FormError>
-      <SubmitButton isPending={payment.isPending}>Внести оплату</SubmitButton>
+      <SubmitButton request={payment}>Внести оплату</SubmitButton>
     </form>
   )
 }

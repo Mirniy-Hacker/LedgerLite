@@ -1,9 +1,9 @@
-import { Spinner } from '@heroui/react'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { useSession } from '@/api/queries'
 import { AppShell } from '@/components/AppShell'
 import { LoadError } from '@/components/bits'
+import { Splash } from '@/components/Splash'
 import { ClientPage } from '@/pages/ClientPage'
 import { ClientsPage } from '@/pages/ClientsPage'
 import { DebtsPage } from '@/pages/DebtsPage'
@@ -34,11 +34,7 @@ const router = createBrowserRouter([
 export function App() {
   const session = useSession()
   if (session.isPending) {
-    return (
-      <div className="grid min-h-dvh place-items-center">
-        <Spinner size="lg" aria-label="Загрузка" />
-      </div>
-    )
+    return <Splash />
   }
   if (session.isError && !session.data) {
     return (

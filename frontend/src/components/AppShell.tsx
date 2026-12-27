@@ -74,7 +74,7 @@ function Sidebar({ linkTo }: { linkTo: (to: string) => string }) {
   return (
     <aside
       className={cx(
-        'border-border bg-surface sticky top-0 z-20 hidden h-dvh shrink-0 flex-col border-r px-3 pb-3 transition-[width] duration-200 md:flex',
+        'border-border bg-surface sticky top-0 z-20 hidden h-dvh shrink-0 flex-col border-r px-3 pb-3 transition-[width] duration-200 motion-reduce:transition-none md:flex',
         isCollapsed ? 'w-16' : 'w-56',
       )}
     >
@@ -169,7 +169,7 @@ function BottomBar({ linkTo }: { linkTo: (to: string) => string }) {
     </NavLink>
   ))
   return (
-    <div className="border-border bg-surface fixed inset-x-0 bottom-0 z-20 border-t px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+    <div className="border-border bg-surface fixed inset-x-0 bottom-0 z-20 border-t px-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:hidden">
       <nav aria-label="Разделы" className="flex items-center">
         {items.slice(0, 2)}
         <div className="flex flex-1 justify-center">
@@ -189,13 +189,15 @@ export function AppShell() {
   return (
     <ContextMenuProvider>
       <ActionsProvider>
-        <div className="flex min-h-dvh">
+        {/* The insets keep the notch of a phone held sideways off the content. */}
+        <div className="flex min-h-dvh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
           <Sidebar linkTo={linkTo} />
           <motion.main
             key={pathname}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="mx-auto w-full max-w-[108rem] min-w-0 flex-1 px-4 pt-[env(safe-area-inset-top)] pb-20 md:px-6 md:pb-4"
+            transition={{ duration: 0.18 }}
+            className="w-full min-w-0 flex-1 px-4 pt-[env(safe-area-inset-top)] pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-6 md:pb-4"
           >
             <Outlet />
           </motion.main>

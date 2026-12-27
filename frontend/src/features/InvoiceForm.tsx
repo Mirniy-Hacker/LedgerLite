@@ -56,7 +56,7 @@ export function InvoiceForm({
       issued_on: !issuedOn && 'Укажите дату',
       due_on: !dueOn ? 'Укажите срок' : dueOn < issuedOn && 'Раньше даты счёта',
     })
-    if (invalid || !parsed || save.isPending) return
+    if (invalid || !parsed || save.isPending || save.isSuccess) return
     const common = { title: title.trim(), amount: parsed, issued_on: issuedOn, due_on: dueOn }
     // Only what was changed here, so a colleague's simultaneous edit survives.
     const changes = Object.fromEntries(
@@ -181,7 +181,7 @@ export function InvoiceForm({
         </Checkbox>
       )}
       <FormError>{errors.general}</FormError>
-      <SubmitButton isPending={save.isPending}>
+      <SubmitButton request={save}>
         {invoice ? 'Сохранить' : 'Создать счёт'}
       </SubmitButton>
     </form>

@@ -114,6 +114,8 @@ def invoice_list(user, *, search="", manager=None, client=None, state="", orderi
         )
     if state == "open":
         queryset = queryset.filter(status__in=OPEN_STATUSES)
+    elif state == "closed":
+        queryset = queryset.exclude(status__in=OPEN_STATUSES)
     elif state == "overdue":
         queryset = queryset.filter(status__in=OPEN_STATUSES, due_on__lt=timezone.localdate())
     elif state in InvoiceStatus.values:

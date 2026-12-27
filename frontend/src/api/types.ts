@@ -2,7 +2,7 @@
 
 export type Role = 'manager' | 'owner'
 export type InvoiceStatus = 'issued' | 'awaiting' | 'partial' | 'paid' | 'refunded'
-export type InvoiceState = '' | 'open' | 'overdue' | InvoiceStatus
+export type InvoiceState = '' | 'open' | 'closed' | 'overdue' | InvoiceStatus
 export type PaymentMethod = 'transfer' | 'card' | 'cash' | 'other'
 export type AgingCode = 'not_due' | 'd1_30' | 'd31_60' | 'd61_plus'
 
@@ -176,4 +176,6 @@ export interface Analytics {
   /** Only the owner compares managers; absent for everyone else. */
   managers?: TeamRow[]
   recent_payments: RecentPayment[]
+  /** Payments against due dates; only when the figures are about one client. */
+  discipline?: { payments: number; on_time: number; average_delay: number }
 }

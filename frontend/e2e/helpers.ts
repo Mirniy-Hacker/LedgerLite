@@ -46,6 +46,23 @@ export async function expectNoSidewaysScroll(page: Page) {
   expect(content, `${page.url()} must fit ${width}px`).toBeLessThanOrEqual(width)
 }
 
+/** A card cuts off what sticks out of it, so the page itself does not get wider: look at
+ *  the controls one by one. */
+export async function expectNoCutControls(page: Page) {
+  const cut = await page.evaluate(() =>
+    [...document.querySelectorAll('button, a, input, [role="tab"]')]
+      .filter((element) => {
+        const box = element.getBoundingClientRect()
+        if (!box.width || !element.checkVisibility({ opacityProperty: true })) return false
+        const frame = element.closest('section, footer, form, [role="dialog"], header')
+        const limit = frame?.getBoundingClientRect() ?? { left: 0, right: innerWidth }
+        return box.right > Math.min(limit.right, innerWidth) + 1 || box.left < Math.max(limit.left, 0) - 1
+      })
+      .map((element) => element.getAttribute('aria-label') ?? element.textContent),
+  )
+  expect(cut, `${page.url()} at ${page.viewportSize()!.width}px`).toEqual([])
+}
+
 /** The panel with a client or an invoice opened over the current screen. */
 export const panel = (page: Page) => page.getByRole('dialog')
 

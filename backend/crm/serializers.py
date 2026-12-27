@@ -263,6 +263,12 @@ class RecentPaymentOutput(serializers.ModelSerializer):
         fields = ("id", "amount", "paid_on", "method", "invoice", "number", "client")
 
 
+class DisciplineOutput(serializers.Serializer):
+    payments = serializers.IntegerField()
+    on_time = serializers.IntegerField()
+    average_delay = serializers.IntegerField()
+
+
 class AnalyticsOutput(serializers.Serializer):
     since = serializers.DateField()
     until = serializers.DateField()
@@ -272,4 +278,5 @@ class AnalyticsOutput(serializers.Serializer):
     months = MonthOutput(many=True)
     aging = AgingOutput(many=True)
     managers = TeamRowOutput(many=True, required=False)
+    discipline = DisciplineOutput(required=False)
     recent_payments = RecentPaymentOutput(many=True)

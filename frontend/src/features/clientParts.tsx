@@ -3,7 +3,7 @@ import { Phone, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useAnalytics, useInvoices, useSession } from '@/api/queries'
 import type { Client } from '@/api/types'
-import { cx, LoadError, Money, RowsSkeleton } from '@/components/bits'
+import { cx, LiveMoney, LoadError, Money, RowsSkeleton } from '@/components/bits'
 import type { CardTab } from '@/components/CardTabs'
 import { AgingBar, AgingRows, MonthsChart, MonthsLegend } from '@/components/charts'
 import { MoreMenu } from '@/components/Menu'
@@ -45,7 +45,7 @@ export function ClientHead({
         <div className="min-w-0">
           <dt className="text-muted text-[0.8125rem]">Долг</dt>
           <dd className="text-xl leading-tight font-semibold tracking-tight">
-            <Money value={client.outstanding} />
+            <LiveMoney value={client.outstanding} />
           </dd>
           <dd className="text-muted mt-0.5 text-xs">
             {plural(client.open_invoices_count, 'открытый счёт', 'открытых счёта', 'открытых счетов')}
@@ -59,7 +59,7 @@ export function ClientHead({
               hasOverdue ? 'text-danger-tone' : 'text-muted',
             )}
           >
-            <Money value={client.overdue} />
+            <LiveMoney value={client.overdue} />
           </dd>
           <dd className="text-muted mt-0.5 text-xs">
             {hasOverdue

@@ -8,7 +8,7 @@ import { dueHint, formatDate } from '@/lib/dates'
 import { useIsWide, usePeek } from '@/lib/hooks'
 import { STATUS } from '@/lib/labels'
 import { useActions } from './actions'
-import { isOpenInvoice, useInvoiceMenu } from './menus'
+import { isOpenInvoice, telHref, useInvoiceMenu } from './menus'
 
 /** Icon only in tight places, with a caption where the table is wide. */
 export function PayButton({
@@ -39,25 +39,29 @@ export function PayButton({
   )
 }
 
+const dueTone = (invoice: Invoice) =>
+  invoice.days_overdue > 0 ? 'text-danger-tone font-medium' : 'text-muted'
+
+export function PhoneLink({ phone }: { phone: string }) {
+  if (!phone) return <span className="text-muted">—</span>
+  return (
+    <a
+      href={telHref(phone)}
+      className="text-neutral-tone hover:text-accent whitespace-nowrap tabular-nums transition-colors"
+    >
+      {phone}
+    </a>
+  )
+}
+
 export function DueCell({ invoice }: { invoice: Invoice }) {
   if (!isOpenInvoice(invoice)) {
-    return (
-      <span className="text-muted">
-        {formatDate(invoice.due_on)}
-        {/* Where there is no room for the status column. */}
-        <span className="block text-xs @3xl:hidden">{STATUS[invoice.status].label}</span>
-      </span>
-    )
+    return <span className="text-muted">{formatDate(invoice.due_on)}</span>
   }
   return (
     <>
       <span className="block leading-5">{formatDate(invoice.due_on)}</span>
-      <span
-        className={cx(
-          'block truncate text-xs',
-          invoice.days_overdue > 0 ? 'text-danger-tone font-medium' : 'text-muted',
-        )}
-      >
+      <span className={cx('block truncate text-xs', dueTone(invoice))}>
         {dueHint(invoice.due_on, invoice.days_overdue)}
       </span>
     </>
@@ -73,7 +77,9 @@ export function InvoiceName({ invoice, heading }: { invoice: Invoice; heading: H
         id={invoice.id}
         className="hover:text-accent block truncate leading-5 font-medium transition-colors"
       >
-        {byClient ? invoice.client.name : invoice.title}
+        <span title={byClient ? undefined : invoice.title}>
+          {byClient ? invoice.client.name : invoice.title}
+        </span>
       </PeekLink>
       <span className="text-muted block truncate text-xs">
         № {invoice.number}
@@ -84,57 +90,200 @@ export function InvoiceName({ invoice, heading }: { invoice: Invoice; heading: H
 }
 
 type Heading = 'client' | 'title'
+export type InvoiceColumn = Column<Invoice>
 
-function columnsFor(heading: Heading, showManager: boolean): Column<Invoice>[] {
-  const columns: (Column<Invoice> | false)[] = [
+const quiet = 'text-neutral-tone'
+
+const Text = ({ children, className }: { children: string; className?: string }) => (
+  <span className={cx('block truncate', className)} title={children}>
+    {children}
+  </span>
+)
+
+const nameLink = 'hover:text-accent block truncate leading-5 font-medium transition-colors'
+
+/** The columns every list of invoices is made of; a list says in which step each one joins. */
+export const invoiceColumns = {
+  number: {
+    id: 'number',
+    header: '№',
+    size: 7,
+    cell: (invoice) => <span className={cx(quiet, 'tabular-nums')}>{invoice.number}</span>,
+  },
+  title: {
+    id: 'title',
+    header: 'Назначение',
+    size: 15,
+    isText: true,
+    cell: (invoice) => (
+      <PeekLink kind="invoice" id={invoice.id} className={nameLink}>
+        <span title={invoice.title}>{invoice.title}</span>
+      </PeekLink>
+    ),
+  },
+  issued: {
+    id: 'issued',
+    header: 'Выставлен',
+    size: 7.5,
+    sort: 'issued_on',
+    cell: (invoice) => (
+      <span className={cx(quiet, 'whitespace-nowrap')}>{formatDate(invoice.issued_on)}</span>
+    ),
+  },
+  status: {
+    id: 'status',
+    header: 'Статус',
+    size: 10.25,
+    cell: (invoice) => <StatusChip status={invoice.status} />,
+  },
+  due: {
+    id: 'due',
+    header: 'Оплатить до',
+    size: 9.75,
+    sort: 'due_on',
+    sortFirst: 'asc',
+    cell: (invoice) => <DueCell invoice={invoice} />,
+  },
+  dueDate: {
+    id: 'dueDate',
+    header: 'Оплатить до',
+    size: 8,
+    sort: 'due_on',
+    sortFirst: 'asc',
+    cell: (invoice) => (
+      <span className={cx('whitespace-nowrap', !isOpenInvoice(invoice) && 'text-muted')}>
+        {formatDate(invoice.due_on)}
+      </span>
+    ),
+  },
+  dueState: {
+    id: 'dueState',
+    header: 'До срока',
+    size: 10.5,
+    cell: (invoice) =>
+      isOpenInvoice(invoice) ? (
+        <span className={cx('whitespace-nowrap', dueTone(invoice))}>
+          {dueHint(invoice.due_on, invoice.days_overdue)}
+        </span>
+      ) : (
+        <span className="text-muted">—</span>
+      ),
+  },
+  amount: {
+    id: 'amount',
+    header: 'Сумма',
+    size: 8.5,
+    align: 'right',
+    sort: 'amount',
+    cell: (invoice) => <MoneyCell value={invoice.amount} className={quiet} />,
+  },
+  paid: {
+    id: 'paid',
+    header: 'Оплачено',
+    size: 8.5,
+    align: 'right',
+    cell: (invoice) => <MoneyCell value={invoice.paid_amount} className={quiet} />,
+  },
+  balance: {
+    id: 'balance',
+    header: 'Остаток',
+    size: 8.5,
+    align: 'right',
+    sort: 'balance',
+    cell: (invoice) => <MoneyCell value={invoice.balance} className="font-semibold" />,
+  },
+} satisfies Record<string, InvoiceColumn>
+
+const c = invoiceColumns
+
+function allColumns(showManager: boolean): InvoiceColumn[] {
+  const columns: (InvoiceColumn | false)[] = [
     {
       id: 'name',
-      header: heading === 'client' ? 'Клиент и счёт' : 'Счёт',
-      sort: heading === 'client' ? 'client' : undefined,
+      header: 'Клиент и счёт',
+      size: 14,
+      isText: true,
+      sort: 'client',
       sortFirst: 'asc',
-      cell: (invoice) => <InvoiceName invoice={invoice} heading={heading} />,
+      cell: (invoice) => <InvoiceName invoice={invoice} heading="client" />,
     },
+    {
+      id: 'client',
+      header: 'Клиент',
+      size: 14,
+      isText: true,
+      sort: 'client',
+      sortFirst: 'asc',
+      step: 4,
+      replaces: 'name',
+      cell: (invoice) => (
+        <PeekLink kind="invoice" id={invoice.id} className={nameLink}>
+          <span title={invoice.client.name}>{invoice.client.name}</span>
+        </PeekLink>
+      ),
+    },
+    { ...c.number, step: 4 },
+    { ...c.title, step: 4, cell: (invoice) => <Text className={quiet}>{invoice.title}</Text> },
     showManager && {
       id: 'manager',
       header: 'Менеджер',
-      className: 'w-38 hidden @6xl:table-cell',
-      cell: (invoice) => (
-        <span className="text-neutral-tone block truncate">{invoice.manager.name}</span>
-      ),
+      size: 9.5,
+      isText: true,
+      step: 3,
+      cell: (invoice) => <Text className={quiet}>{invoice.manager.name}</Text>,
     },
     {
-      id: 'status',
-      header: 'Статус',
-      className: 'w-41 hidden @3xl:table-cell',
-      cell: (invoice) => <StatusChip status={invoice.status} />,
+      id: 'phone',
+      header: 'Телефон',
+      size: 11,
+      step: 8,
+      cell: (invoice) => <PhoneLink phone={invoice.client.phone} />,
     },
-    {
-      id: 'due',
-      header: 'Оплатить до',
-      className: 'w-42',
-      sort: 'due_on',
-      sortFirst: 'asc',
-      cell: (invoice) => <DueCell invoice={invoice} />,
-    },
-    {
-      id: 'amount',
-      header: 'Сумма',
-      className: 'w-34 hidden @4xl:table-cell',
-      align: 'right',
-      sort: 'amount',
-      cell: (invoice) => <MoneyCell value={invoice.amount} className="text-neutral-tone" />,
-    },
-    {
-      id: 'balance',
-      header: 'Остаток',
-      className: 'w-34',
-      align: 'right',
-      sort: 'balance',
-      cell: (invoice) => <MoneyCell value={invoice.balance} className="font-semibold" />,
-    },
+    { ...c.issued, step: 6 },
+    { ...c.status, step: 1 },
+    c.due,
+    { ...c.dueDate, step: 7, replaces: 'due' },
+    { ...c.dueState, step: 7 },
+    { ...c.amount, step: 2 },
+    { ...c.paid, step: 5 },
+    c.balance,
   ]
   return columns.filter((column) => !!column)
 }
+
+const compactTitle: InvoiceColumn = {
+  id: 'name',
+  header: 'Счёт',
+  size: 12,
+  isText: true,
+  cell: (invoice) => <InvoiceName invoice={invoice} heading="title" />,
+}
+
+/** Within one client: no client, no phone, the purpose leads. */
+const OF_CLIENT: InvoiceColumn[] = [
+  compactTitle,
+  { ...c.title, step: 3, replaces: 'name' },
+  { ...c.number, step: 3 },
+  { ...c.issued, step: 3 },
+  { ...c.status, step: 1 },
+  c.due,
+  { ...c.dueDate, step: 5, replaces: 'due' },
+  { ...c.dueState, step: 5 },
+  { ...c.amount, step: 2 },
+  { ...c.paid, step: 4 },
+  c.balance,
+]
+
+/** Nothing left to pay, so only what it was, when and for how much. */
+const CLOSED: InvoiceColumn[] = [
+  compactTitle,
+  { ...c.title, step: 2, replaces: 'name' },
+  { ...c.number, step: 2 },
+  { ...c.issued, step: 2 },
+  c.status,
+  { ...c.dueDate, step: 1 },
+  c.amount,
+]
 
 /** What matters about an invoice right now, in a couple of words. */
 function InvoiceState({ invoice }: { invoice: Invoice }) {
@@ -165,6 +314,7 @@ export function InvoiceListItem({
     () => peek.open('invoice', invoice.id),
   )
   const open = isOpenInvoice(invoice)
+  const isClient = heading === 'client'
   const state = <InvoiceState invoice={invoice} />
   return (
     <li
@@ -175,7 +325,7 @@ export function InvoiceListItem({
         <PeekLink kind="invoice" id={invoice.id} className="block truncate font-medium">
           {heading === 'client' ? invoice.client.name : invoice.title}
         </PeekLink>
-        <p className="text-muted truncate text-xs leading-5">
+        <p className={cx('text-muted truncate text-xs leading-5', isClient && '@4xl:hidden')}>
           <span className="@2xl:hidden">{state} · </span>
           {heading === 'client' ? (
             <>
@@ -187,6 +337,19 @@ export function InvoiceListItem({
           )}
           {showManager ? ` · ${invoice.manager.name}` : ''}
         </p>
+      </div>
+      {isClient ? (
+        <>
+          <p className="text-neutral-tone hidden min-w-0 flex-1 truncate @4xl:block">
+            {invoice.title}
+          </p>
+          <p className="text-muted hidden w-22 shrink-0 tabular-nums @4xl:block">
+            {invoice.number}
+          </p>
+        </>
+      ) : null}
+      <div className="hidden w-40 shrink-0 @6xl:block">
+        <StatusChip status={invoice.status} />
       </div>
       <div className="hidden w-44 shrink-0 truncate text-[0.8125rem] @2xl:block">{state}</div>
       <div className="shrink-0 text-right @2xl:w-32">
@@ -213,12 +376,15 @@ export function InvoiceTable({
   invoices,
   heading,
   showManager = false,
+  isClosed = false,
   sorting,
   isSticky,
 }: {
   invoices: Invoice[]
   heading: Heading
   showManager?: boolean
+  /** Only paid and refunded ones. */
+  isClosed?: boolean
   sorting?: Sorting
   isSticky?: boolean
 }) {
@@ -244,13 +410,17 @@ export function InvoiceTable({
     <div className="@container">
       <DataTable
         label="Счета"
-        columns={columnsFor(heading, showManager)}
+        columns={isClosed ? CLOSED : heading === 'title' ? OF_CLIENT : allColumns(showManager)}
         rows={invoices}
         rowKey={(invoice) => invoice.id}
         sorting={sorting}
         menu={menu}
         onOpen={(invoice) => peek.open('invoice', invoice.id)}
-        quickAction={(invoice) => (isOpenInvoice(invoice) ? <PayButton invoice={invoice} /> : null)}
+        quickAction={
+          isClosed
+            ? undefined
+            : (invoice) => (isOpenInvoice(invoice) ? <PayButton invoice={invoice} /> : null)
+        }
         isSticky={isSticky}
       />
     </div>

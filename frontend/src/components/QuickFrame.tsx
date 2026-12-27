@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { type CardTab, TabbedViews } from './CardTabs'
-import { cx } from './bits'
+import { ActionRow, cx } from './bits'
 
 /** What the side panel adds to the first line of a record: Back, the full page, Close. */
 export interface QuickControls {
@@ -44,8 +44,8 @@ export function QuickFrame({
         />
       </div>
       {actions ? (
-        <footer className="border-separator bg-surface flex shrink-0 gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:flex-1 md:px-5">
-          {actions}
+        <footer className="border-separator bg-surface shrink-0 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-5">
+          <ActionRow>{actions}</ActionRow>
         </footer>
       ) : null}
     </div>

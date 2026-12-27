@@ -43,6 +43,18 @@ class AnalyticsTests(ApiTestCase):
             by_month = sum(Decimal(row[name]) for row in data["months"])
             self.assertEqual(by_month, Decimal(data[name]["amount"]))
 
+    def test_discipline_compares_payments_with_due_dates(self):
+        late = self.make_invoice(self.romashka, "600.00", due_in=-10, issued_ago=30)
+        for amount, paid_ago in (("100.00", 10), ("100.01", 6), ("100.02", 0)):
+            day = self.today - timedelta(days=paid_ago)
+            self.pay(self.as_anna, late, amount, paid_on=day.isoformat())
+        data = self.report(self.as_anna, months=12, client=self.romashka.pk)
+        self.assertEqual(data["discipline"], {"payments": 3, "on_time": 1, "average_delay": 7})
+        # A stranger's client gives nothing away, and the overview does not mention it at all.
+        foreign = self.report(self.as_boris, months=12, client=self.romashka.pk)
+        self.assertEqual(foreign["discipline"], {"payments": 0, "on_time": 0, "average_delay": 0})
+        self.assertNotIn("discipline", self.report(self.as_anna))
+
     def test_refunds_and_voided_payments_are_left_out(self):
         self.pay(self.as_anna, self.invoice, "300.00")
         payment = self.invoice.payments.get()

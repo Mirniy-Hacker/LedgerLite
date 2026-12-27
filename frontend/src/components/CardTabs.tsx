@@ -1,4 +1,5 @@
 import { Tabs } from '@heroui/react'
+import { motion } from 'motion/react'
 import { type ReactNode, useState } from 'react'
 import { cx, Panel, PanelHeader } from './bits'
 
@@ -58,7 +59,15 @@ export function TabbedViews({
           id={tab.id}
           className={cx('mt-0 min-h-0 flex-1 p-0', panelClassName)}
         >
-          {tab.content}
+          {/* From above: growing downwards would flash a scrollbar. */}
+          <motion.div
+            className="h-full"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            {tab.content}
+          </motion.div>
         </Tabs.Panel>
       ))}
     </Tabs>

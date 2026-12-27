@@ -56,7 +56,7 @@ export function LoginPage() {
             autoComplete="current-password"
           />
           <FormError>{errors.general}</FormError>
-          <SubmitButton isPending={login.isPending}>Войти</SubmitButton>
+          <SubmitButton request={login}>Войти</SubmitButton>
         </form>
       </motion.div>
     </main>

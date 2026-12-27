@@ -5,20 +5,24 @@ import { ApiError } from '@/api/http'
 import { useInvoice } from '@/api/queries'
 import type { InvoiceDetail, Payment } from '@/api/types'
 import {
+  ActionRow,
   cx,
+  LiveMoney,
   LoadError,
   Money,
   MoneyCell,
   NotFoundNote,
   Panel,
   PanelHeader,
-  RowsSkeleton,
   StatusChip,
 } from '@/components/bits'
 import { CardTabs } from '@/components/CardTabs'
+import { PayoffChart } from '@/components/charts'
+import { type Column, HeaderRow, useColumns } from '@/components/DataTable'
 import { MoreMenu } from '@/components/Menu'
-import { dueHint, formatDate, plural } from '@/lib/dates'
-import { useIsWide } from '@/lib/hooks'
+import { CardSkeleton } from '@/components/skeletons'
+import { dueHint, formatDate, plural, todayIso } from '@/lib/dates'
+import { useIsPanoramic, useIsWide } from '@/lib/hooks'
 import { methodLabel } from '@/lib/labels'
 import { formatMoney, percent, toMinor } from '@/lib/money'
 import { useActions } from './actions'
@@ -44,10 +48,10 @@ function Summary({ invoice }: { invoice: InvoiceDetail }) {
   const share = percent(invoice.paid_amount, invoice.amount)
 
   return (
-    <Panel>
-      <div className="px-4 pt-4 pb-4 md:px-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+    <Panel className="@container">
+      <div className="@[80rem]:grid @[80rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-4 md:px-5">
+          <div className="min-w-0 @3xl:flex-1">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <StatusChip status={invoice.status} />
               <span className="text-muted text-sm">Счёт № {invoice.number}</span>
@@ -56,42 +60,43 @@ function Summary({ invoice }: { invoice: InvoiceDetail }) {
               {invoice.title}
             </h1>
           </div>
-          <MoreMenu {...menu} className="-mr-1" />
-        </div>
-        {isOpen ? (
-          <div className="mt-4 flex flex-wrap gap-2 *:max-sm:flex-1">
-            <InvoiceActions invoice={invoice} />
+          <div className="flex flex-wrap items-center gap-2">
+            {isOpen ? <InvoiceActions invoice={invoice} /> : null}
+            <MoreMenu {...menu} className="-mr-1" />
           </div>
-        ) : null}
+        </div>
+        <dl className="bg-separator border-separator grid grid-cols-2 gap-px *:content-center @max-[80rem]:border-t @xl:grid-cols-4 @[80rem]:border-l">
+          <Fact
+            label={isOpen ? 'Осталось' : isRefunded ? 'Возврат оформлен на' : 'Остаток'}
+            note={isOpen ? `${100 - Math.floor(share)}% суммы` : undefined}
+          >
+            {isOpen || isRefunded ? (
+              <LiveMoney value={isOpen ? invoice.balance : invoice.paid_amount} />
+            ) : (
+              <span className="text-success-tone">Оплачено</span>
+            )}
+          </Fact>
+          <Fact label="Оплачено" note={`${Math.floor(share)}% суммы`}>
+            <LiveMoney value={invoice.paid_amount} />
+          </Fact>
+          <Fact label="Сумма счёта" note={`выставлен ${formatDate(invoice.issued_on)}`}>
+            <Money value={invoice.amount} />
+          </Fact>
+          <Fact
+            label="Оплатить до"
+            note={
+              isOpen ? (
+                <span className={cx(invoice.days_overdue > 0 && 'text-danger-tone font-medium')}>
+                  {dueHint(invoice.due_on, invoice.days_overdue)}
+                </span>
+              ) : undefined
+            }
+          >
+            {formatDate(invoice.due_on)}
+          </Fact>
+        </dl>
       </div>
-      <PaidBar invoice={invoice} className="h-1" />
-      <dl className="bg-separator grid grid-cols-2 gap-px @xl:grid-cols-4">
-        <Fact label={isOpen ? 'Осталось' : isRefunded ? 'Возврат оформлен на' : 'Остаток'}>
-          {isOpen || isRefunded ? (
-            <Money value={isOpen ? invoice.balance : invoice.paid_amount} />
-          ) : (
-            <span className="text-success-tone">Оплачено полностью</span>
-          )}
-        </Fact>
-        <Fact label="Оплачено" note={`${Math.floor(share)}% суммы`}>
-          <Money value={invoice.paid_amount} />
-        </Fact>
-        <Fact label="Сумма счёта" note={`выставлен ${formatDate(invoice.issued_on)}`}>
-          <Money value={invoice.amount} />
-        </Fact>
-        <Fact
-          label="Оплатить до"
-          note={
-            isOpen ? (
-              <span className={cx(invoice.days_overdue > 0 && 'text-danger-tone font-medium')}>
-                {dueHint(invoice.due_on, invoice.days_overdue)}
-              </span>
-            ) : undefined
-          }
-        >
-          {formatDate(invoice.due_on)}
-        </Fact>
-      </dl>
+      <PaidBar invoice={invoice} className="h-1.5" />
     </Panel>
   )
 }
@@ -100,118 +105,191 @@ function Fact({ label, note, children }: { label: string; note?: ReactNode; chil
   return (
     <div className="bg-surface min-w-0 px-4 py-3 md:first:pl-5 @4xl:px-5">
       <dt className="text-muted text-[0.8125rem]">{label}</dt>
-      <dd className="mt-0.5 leading-tight font-semibold tabular-nums">{children}</dd>
-      {note ? <dd className="text-muted mt-1 text-xs">{note}</dd> : null}
+      <dd className="mt-0.5 leading-tight font-semibold tracking-tight tabular-nums @4xl:text-xl">
+        {children}
+      </dd>
+      {/* An empty line keeps the figures of all the cells level. */}
+      <dd className="text-muted mt-1 text-xs">{note ?? '\u00a0'}</dd>
     </div>
   )
 }
 
-function PaymentRow({
-  payment,
-  left,
-  canVoid,
-}: {
-  payment: Payment
-  left?: string
-  canVoid: boolean
-}) {
-  const { voidPayment } = useActions()
-  const isVoided = !!payment.voided_at
+/** How the debt went down, payment by payment, against the due date. */
+function Payoff({ invoice }: { invoice: InvoiceDetail }) {
+  const left = balancesAfter(invoice)
+  const steps = activePayments(invoice)
+    .sort((a, b) => a.paid_on.localeCompare(b.paid_on) || a.id - b.id)
+    .map(({ id, paid_on, amount }) => ({
+      id,
+      date: paid_on,
+      amount,
+      left: left.get(id)!,
+    }))
+  if (!steps.length) return null
+  const isOpen = isOpenInvoice(invoice)
   return (
-    <tr className="[&:not(:last-child)>td]:border-b [&>td]:border-separator">
-      <td className="cell">
-        <span className={cx('block', isVoided && 'text-muted')}>
+    <Panel className="flex max-h-[clamp(20rem,50dvh,38rem)] flex-1 flex-col overflow-visible">
+      <PanelHeader title="Погашение" note="остаток по дням" />
+      <PayoffChart
+        className="min-h-[clamp(10rem,24dvh,20rem)] flex-1 px-4 pt-3 pb-4 md:px-5"
+        amount={invoice.amount}
+        issuedOn={invoice.issued_on}
+        dueOn={invoice.due_on}
+        steps={steps}
+        until={isOpen ? todayIso() : steps[steps.length - 1].date}
+        isToday={isOpen}
+      />
+    </Panel>
+  )
+}
+
+interface PaymentLine extends Payment {
+  left?: string
+}
+
+const voidedNote = (payment: Payment) =>
+  `Аннулирована: ${payment.void_reason} (${payment.voided_by})`
+
+const PAYMENT_COLUMNS: Column<PaymentLine>[] = [
+  {
+    id: 'payment',
+    header: 'Дата и способ',
+    size: 13,
+    isText: true,
+    cell: (payment) => (
+      <>
+        <span className={cx('block', payment.voided_at && 'text-muted')}>
           {formatDate(payment.paid_on)} · {methodLabel(payment.method)}
         </span>
         <span className="text-muted block text-xs">
           {payment.created_by}
           {payment.note ? ` · ${payment.note}` : ''}
         </span>
-        {isVoided ? (
-          <span className="text-danger-tone block text-xs">
-            Аннулирована: {payment.void_reason} ({payment.voided_by})
-          </span>
+        {payment.voided_at ? (
+          <span className="text-danger-tone block text-xs">{voidedNote(payment)}</span>
         ) : null}
-      </td>
-      <td className="cell text-right">
-        <MoneyCell
-          value={payment.amount}
-          className={isVoided ? 'text-muted line-through' : 'font-semibold'}
-        />
-      </td>
-      <td className="cell hidden text-right @lg:table-cell">
-        {left === undefined ? (
-          <span className="text-muted">—</span>
-        ) : toMinor(left) === 0n ? (
-          <span className="text-success-tone">закрыт</span>
-        ) : (
-          <MoneyCell value={left} className="text-neutral-tone" />
-        )}
-      </td>
-      <td className="cell">
-        {isVoided || !canVoid ? null : (
-          <Button
-            isIconOnly
-            size="sm"
-            variant="ghost"
-            className="text-muted hover:text-danger-tone ml-auto flex"
-            aria-label={`Аннулировать оплату ${formatMoney(payment.amount)}`}
-            onPress={() => voidPayment(payment)}
-          >
-            <Ban />
-          </Button>
-        )}
-      </td>
-    </tr>
+      </>
+    ),
+  },
+  {
+    id: 'date',
+    header: 'Дата',
+    size: 7.5,
+    step: 2,
+    replaces: 'payment',
+    cell: (payment) => (
+      <span className={cx('whitespace-nowrap', payment.voided_at && 'text-muted')}>
+        {formatDate(payment.paid_on)}
+      </span>
+    ),
+  },
+  {
+    id: 'method',
+    header: 'Способ',
+    size: 7.5,
+    step: 2,
+    cell: (payment) => <span className="text-neutral-tone">{methodLabel(payment.method)}</span>,
+  },
+  {
+    id: 'note',
+    header: 'Комментарий',
+    size: 11,
+    isText: true,
+    step: 2,
+    cell: (payment) =>
+      payment.voided_at ? (
+        <span className="text-danger-tone text-xs">{voidedNote(payment)}</span>
+      ) : (
+        <span className="text-neutral-tone">{payment.note || '—'}</span>
+      ),
+  },
+  {
+    id: 'author',
+    header: 'Внёс',
+    size: 9.5,
+    isText: true,
+    step: 2,
+    cell: (payment) => <span className="text-muted block truncate">{payment.created_by}</span>,
+  },
+  {
+    id: 'amount',
+    header: 'Сумма',
+    size: 8.5,
+    align: 'right',
+    cell: (payment) => (
+      <MoneyCell
+        value={payment.amount}
+        className={payment.voided_at ? 'text-muted line-through' : 'font-semibold'}
+      />
+    ),
+  },
+  {
+    id: 'left',
+    header: 'Остаток после',
+    size: 9,
+    step: 1,
+    align: 'right',
+    cell: ({ left }) =>
+      left === undefined ? (
+        <span className="text-muted">—</span>
+      ) : toMinor(left) === 0n ? (
+        <span className="text-success-tone">закрыт</span>
+      ) : (
+        <MoneyCell value={left} className="text-neutral-tone" />
+      ),
+  },
+]
+
+function PaymentsTable({ invoice }: { invoice: InvoiceDetail }) {
+  const { voidPayment } = useActions()
+  const { ref, columns, colgroup } = useColumns(PAYMENT_COLUMNS, () => 3.5)
+  const left = balancesAfter(invoice)
+  return (
+    <table
+      ref={ref}
+      aria-label="Оплаты"
+      className="w-full table-fixed border-separate border-spacing-0 text-sm"
+    >
+      {colgroup}
+      <HeaderRow columns={columns} />
+      <tbody>
+        {invoice.payments.map((payment) => (
+          <tr key={payment.id} className="[&:not(:last-child)>td]:border-b [&>td]:border-separator">
+            {columns.map(({ id, align, cell }) => (
+              <td key={id} className={cx('cell h-12', align === 'right' && 'text-right')}>
+                {cell({ ...payment, left: left.get(payment.id) })}
+              </td>
+            ))}
+            <td className="cell">
+              {payment.voided_at || invoice.status === 'refunded' ? null : (
+                <Button
+                  isIconOnly
+                  size="sm"
+                  variant="ghost"
+                  className="text-muted hover:text-danger-tone ml-auto flex"
+                  aria-label={`Аннулировать оплату ${formatMoney(payment.amount)}`}
+                  onPress={() => voidPayment(payment)}
+                >
+                  <Ban />
+                </Button>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
 function Payments({ invoice }: { invoice: InvoiceDetail }) {
   const active = activePayments(invoice)
-  const left = balancesAfter(invoice)
   return (
     <Panel>
       <PanelHeader
         title="Оплаты"
-        note={
-          active.length ? plural(active.length, 'платёж', 'платежа', 'платежей') : undefined
-        }
+        note={active.length ? plural(active.length, 'платёж', 'платежа', 'платежей') : undefined}
       />
-      {invoice.payments.length ? (
-        <table
-          aria-label="Оплаты"
-          className="w-full table-fixed border-separate border-spacing-0 text-sm"
-        >
-          <thead className="text-muted text-xs">
-            <tr className="[&>th]:border-separator [&>th]:border-b">
-              <th scope="col" className="cell py-1.5! text-left font-medium">
-                Дата и способ
-              </th>
-              <th scope="col" className="cell w-32 py-1.5! text-right font-medium">
-                Сумма
-              </th>
-              <th scope="col" className="cell hidden w-36 py-1.5! text-right font-medium @lg:table-cell">
-                Остаток после
-              </th>
-              <th scope="col" className="cell w-14">
-                <span className="sr-only">Действия</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoice.payments.map((payment) => (
-              <PaymentRow
-                key={payment.id}
-                payment={payment}
-                left={left.get(payment.id)}
-                canVoid={invoice.status !== 'refunded'}
-              />
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <NoPayments />
-      )}
+      {invoice.payments.length ? <PaymentsTable invoice={invoice} /> : <NoPayments />}
     </Panel>
   )
 }
@@ -230,6 +308,7 @@ function OtherInvoices({ invoice }: { invoice: InvoiceDetail }) {
 /** The full page. Phones get the summary with tabs, wide screens see everything at once. */
 export function InvoiceView({ id }: { id: number }) {
   const isWide = useIsWide()
+  const isPanoramic = useIsPanoramic()
   const query = useInvoice(id)
   const invoice = query.data
 
@@ -240,7 +319,7 @@ export function InvoiceView({ id }: { id: number }) {
   if (!invoice) {
     return (
       <Panel>
-        <RowsSkeleton />
+        <CardSkeleton />
       </Panel>
     )
   }
@@ -250,32 +329,51 @@ export function InvoiceView({ id }: { id: number }) {
         <Panel className="p-4 pt-2">
           <InvoiceHead invoice={invoice} Heading="h1" />
           {isOpenInvoice(invoice) ? (
-            <div className="mt-3 flex gap-2 *:flex-1">
+            <ActionRow className="mt-3">
               <InvoiceActions invoice={invoice} />
-            </div>
+            </ActionRow>
           ) : null}
         </Panel>
         <CardTabs label="Подробности счёта" tabs={invoiceTabs(invoice)} />
       </div>
     )
   }
+  const client = (
+    <Panel>
+      <PanelHeader title="Клиент" />
+      <ClientFacts invoice={invoice} />
+    </Panel>
+  )
+  const history = (
+    <Panel className="@4xl:flex-1">
+      <PanelHeader title="История" />
+      <History events={invoice.events} />
+    </Panel>
+  )
+  const others = <OtherInvoices invoice={invoice} />
+  const hasPayoff = activePayments(invoice).length > 0
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
-        <div className="grid min-w-0 grid-cols-1 gap-4">
-          <Summary invoice={invoice} />
-          <Payments invoice={invoice} />
-          <OtherInvoices invoice={invoice} />
-        </div>
-        <div className="grid min-w-0 grid-cols-1 items-start gap-4 @xl:@max-4xl:grid-cols-2">
-          <Panel>
-            <PanelHeader title="Клиент" />
-            <ClientFacts invoice={invoice} />
-          </Panel>
-          <Panel>
-            <PanelHeader title="История" />
-            <History events={invoice.events} />
-          </Panel>
+      <div className="grid grid-cols-1 gap-4">
+        <Summary invoice={invoice} />
+        <div
+          className={cx(
+            'grid grid-cols-1 gap-4',
+            isPanoramic
+              ? 'grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
+              : '@4xl:grid-cols-[minmax(0,1fr)_20rem] @[90rem]:grid-cols-[minmax(0,1fr)_26rem]',
+          )}
+        >
+          <div className="flex min-w-0 flex-col gap-4">
+            <Payoff invoice={invoice} />
+            <Payments invoice={invoice} />
+            {isPanoramic && hasPayoff ? null : others}
+          </div>
+          <div className="grid min-w-0 grid-cols-1 content-start gap-4 @xl:@max-4xl:grid-cols-2 @4xl:flex @4xl:flex-col">
+            {client}
+            {isPanoramic && hasPayoff ? others : null}
+            {history}
+          </div>
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 /** Bad connections, small screens and two people at once. Changes data, like flows. */
 import { expect, test } from '@playwright/test'
-import { api, expectNoSidewaysScroll, panel, prepareInvoice, signIn } from './helpers'
+import { api, expectNoCutControls, expectNoSidewaysScroll, panel, prepareInvoice, signIn } from './helpers'
 
 test('a payment entered offline fails visibly and is never sent later', async ({ page }) => {
   await signIn(page, 'manager')
@@ -106,6 +106,22 @@ for (const width of [320, 768, 900]) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expectNoSidewaysScroll(page)
+      await expectNoCutControls(page)
     }
   })
 }
+
+test('the actions of a new invoice stay inside its card on every phone', async ({ page }) => {
+  await signIn(page, 'owner')
+  const { body } = await api(page, 'GET', '/invoices?state=issued')
+  const { id } = body.results[0]
+  for (const width of [320, 360, 375, 393, 430]) {
+    await page.setViewportSize({ width, height: 740 })
+    for (const path of [`/invoices/${id}`, `/invoices?invoice=${id}`]) {
+      await page.goto(path)
+      await expect(page.getByRole('button', { name: 'Отметить отправку' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Отметить отправку' })).toBeInViewport({ ratio: 1 })
+      await expectNoCutControls(page)
+    }
+  }
+})

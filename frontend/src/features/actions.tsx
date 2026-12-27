@@ -26,6 +26,8 @@ interface Actions {
   editClient: (client: Client) => void
   markSent: (invoice: Invoice) => void
   markIssued: (invoice: Invoice) => void
+  /** The invoice whose status is being changed right now. */
+  changing: number | null
   refund: (invoice: Invoice) => void
   cancelRefund: (invoice: Invoice) => void
   voidPayment: (payment: Payment) => void
@@ -65,7 +67,8 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
   const [action, setAction] = useState<Action | null>(null)
   // Kept apart from the action so the content stays put while the sheet closes.
   const [isOpen, setOpen] = useState(false)
-  const { mutate: setStatus, isPending: isRefunding } = useSetStatus()
+  const { mutate: setStatus, isPending: isRefunding, variables: status } = useSetStatus()
+  const changing = isRefunding ? (status?.id ?? null) : null
   const { mutate: cancelRefund } = useCancelRefund()
   const { mutate: voidPayment, isPending: isVoiding } = useVoidPayment()
 
@@ -75,6 +78,7 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
       setOpen(true)
     }
     return {
+      changing,
       pay: (invoice) => start({ kind: 'payment', invoice }),
       createInvoice: (client) => start({ kind: 'invoice', client }),
       editInvoice: (invoice) => start({ kind: 'invoice', invoice }),
@@ -94,7 +98,7 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
           onError: showError,
         }),
     }
-  }, [setStatus, cancelRefund])
+  }, [setStatus, cancelRefund, changing])
 
   const close = () => setOpen(false)
 

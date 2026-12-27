@@ -92,7 +92,7 @@ test('the sidebar collapses to icons and stays that way', async ({ page }, info)
 test('the overview fits one desktop screen, whatever its height', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'phones scroll a little')
   await signIn(page, 'owner')
-  for (const [width, height] of [[1366, 768], [1440, 900], [1920, 1080], [1366, 640]]) {
+  for (const [width, height] of [[1366, 768], [1440, 900], [1920, 1080], [3440, 1440], [1366, 640]]) {
     await page.setViewportSize({ width, height })
     await page.goto('/overview')
     await expect(page.getByText('Последние оплаты')).toBeVisible()
@@ -107,6 +107,20 @@ test('the overview fits one desktop screen, whatever its height', async ({ page 
     }))
     expect(content, `${width}×${height}`).toBeLessThanOrEqual(height)
     expect(clipped, `${width}×${height}`).toBe(0)
+  }
+})
+
+test('wide monitors are used from edge to edge', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'needs a wide screen')
+  await signIn(page, 'owner')
+  await page.setViewportSize({ width: 3440, height: 1440 })
+  for (const path of ['/overview', '/debts', '/invoices', '/clients', '/invoices/1', '/clients/1']) {
+    await page.goto(path)
+    await expect(page.locator('main section').first()).toBeVisible()
+    const right = await page
+      .locator('main section')
+      .evaluateAll((cards) => Math.max(...cards.map((card) => card.getBoundingClientRect().right)))
+    expect(right, path).toBeGreaterThan(3440 - 60)
   }
 })
 

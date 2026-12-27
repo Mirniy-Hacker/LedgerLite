@@ -63,6 +63,27 @@ export const useIsWide = () => useMediaQuery('(min-width: 768px)')
 /** Room for the whole dashboard on one screen. */
 export const useIsRoomy = () => useMediaQuery('(min-width: 1024px)')
 
+/** Ultrawide monitors: more blocks side by side instead of longer lines. */
+export const useIsUltrawide = () => useMediaQuery('(min-width: 2200px)')
+
+/** The width of an element in rem, known before the first paint. */
+export function useRoom(): [RefCallback<HTMLElement>, number] {
+  const [room, setRoom] = useState(0)
+  const ref = useCallback((node: HTMLElement | null) => {
+    if (!node) return
+    const measure = () =>
+      setRoom(node.clientWidth / parseFloat(getComputedStyle(document.documentElement).fontSize))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, room]
+}
+
+/** 21:9 and wider: a record is laid out in one more column without squeezing its tables. */
+export const useIsPanoramic = () => useMediaQuery('(min-width: 3000px)')
+
 /** How many rows of this height the element has room for; follows its size. */
 export function useFittingRows(
   rowHeight: number,
@@ -75,9 +96,13 @@ export function useFittingRows(
   const ref = useCallback(
     (node: HTMLElement | null) => {
       if (!node || !isElastic) return
-      const observer = new ResizeObserver(([entry]) =>
-        setCount(Math.max(1, Math.floor((entry.contentRect.height - reserved) / rowHeight))),
-      )
+      const observer = new ResizeObserver(([entry]) => {
+        // Rows are sized in rem, and the root font is larger on large monitors.
+        const scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
+        setCount(
+          Math.max(1, Math.floor((entry.contentRect.height / scale - reserved) / rowHeight)),
+        )
+      })
       observer.observe(node)
       return () => observer.disconnect()
     },

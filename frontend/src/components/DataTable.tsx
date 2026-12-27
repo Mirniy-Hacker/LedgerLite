@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
+import { useRoom } from '@/lib/hooks'
 import { cx } from './bits'
 import { type MenuEntry, MoreMenu, useContextMenu } from './Menu'
 
@@ -7,13 +8,65 @@ export interface Column<T> {
   id: string
   header: string
   cell: (row: T) => ReactNode
-  /** Width and the container size from which the column appears, for example `w-32 hidden @4xl:table-cell`. */
-  className?: string
+  /** What the content needs, in rem with padding. */
+  size: number
+  /** Text gets more of the spare width than dates and figures. */
+  isText?: boolean
   align?: 'right'
+  /**
+   * Columns without a step are always there. The others join step by step, a whole step
+   * at a time, while the table has room for them.
+   */
+  step?: number
+  /** The compact column that this one, together with its step, makes unnecessary. */
+  replaces?: string
   /** The `ordering` value of the API, without a sign. */
   sort?: string
   /** Text columns start from A, figures from the largest. */
   sortFirst?: 'asc' | 'desc'
+}
+
+const sizeOf = (columns: Column<never>[]) => columns.reduce((sum, { size }) => sum + size, 0)
+
+/** The richest set of columns that fits into this many rem. */
+export function fitColumns<T>(all: Column<T>[], room: number) {
+  let chosen = all.filter(({ step }) => !step)
+  const steps = [...new Set(all.map(({ step }) => step ?? 0))].filter(Boolean).sort((a, b) => a - b)
+  for (const step of steps) {
+    const added = all.filter((column) => column.step === step)
+    const replaced = added.map(({ replaces }) => replaces)
+    const next = [...chosen.filter(({ id }) => !replaced.includes(id)), ...added]
+    // Spare width goes to the text already shown rather than to a less important column.
+    if (sizeOf(next as Column<never>[]) > room) break
+    chosen = next
+  }
+  return all.filter((column) => chosen.includes(column))
+}
+
+/**
+ * Chooses the columns for the measured width of a table, so an open side bar counts as
+ * well as the monitor, and shares the spare width out by content instead of equally.
+ */
+export function useColumns<T>(all: Column<T>[], actions: (room: number) => number) {
+  const [ref, room] = useRoom()
+  const actionsSize = actions(room)
+  const columns = fitColumns(all, room - actionsSize)
+  const spare = room - actionsSize - sizeOf(columns as Column<never>[])
+  const weight = ({ size, isText }: Column<T>) => (isText ? size * 3 : spare > 0 ? size : 0)
+  const weights = columns.reduce((sum, column) => sum + weight(column), 0) || 1
+  const share = (size: number) => (room ? `${(size / room) * 100}%` : undefined)
+  const colgroup = (
+    <colgroup>
+      {columns.map((column) => (
+        <col
+          key={column.id}
+          style={{ width: share(column.size + (spare * weight(column)) / weights) }}
+        />
+      ))}
+      <col style={{ width: share(actionsSize) }} />
+    </colgroup>
+  )
+  return { ref, columns, colgroup }
 }
 
 export interface Sorting {
@@ -47,12 +100,10 @@ export function useRowEvents(menu: () => RowMenu, onOpen: () => void) {
 export function HeaderRow<T>({
   columns,
   sorting,
-  actionsClassName,
   isSticky,
 }: {
   columns: Column<T>[]
   sorting?: Sorting
-  actionsClassName: string
   isSticky?: boolean
 }) {
   const field = sorting?.value.replace('-', '')
@@ -60,7 +111,7 @@ export function HeaderRow<T>({
   return (
     <thead className={cx('text-muted text-xs', isSticky && 'sticky top-16 z-[5]')}>
       <tr className="bg-surface-secondary [&>th]:border-separator [&>th]:border-b">
-        {columns.map(({ id, header, className, align, sort, sortFirst = 'desc' }) => {
+        {columns.map(({ id, header, align, sort, sortFirst = 'desc' }) => {
           const isActive = !!sort && sort === field
           const Arrow = isDescending ? ArrowDown : ArrowUp
           const arrow = <Arrow className={cx('size-3', !isActive && 'opacity-0')} aria-hidden />
@@ -69,7 +120,10 @@ export function HeaderRow<T>({
               key={id}
               scope="col"
               aria-sort={isActive ? (isDescending ? 'descending' : 'ascending') : undefined}
-              className={cx('cell h-9 py-0! font-medium', align === 'right' ? 'text-right' : 'text-left', className)}
+              className={cx(
+                'cell h-9 py-0! font-medium',
+                align === 'right' ? 'text-right' : 'text-left',
+              )}
             >
               {sort && sorting ? (
                 <button
@@ -95,13 +149,17 @@ export function HeaderRow<T>({
             </th>
           )
         })}
-        <th scope="col" className={cx('cell', actionsClassName)}>
+        <th scope="col" className="cell">
           <span className="sr-only">Действия</span>
         </th>
       </tr>
     </thead>
   )
 }
+
+/** Room for the quick action and ⋮; the action has a caption where the table is wide. */
+export const quickActionSize = (room: number) => (room >= 64 ? 9.5 : 6)
+const menuSize = () => 3.5
 
 /**
  * A fixed-layout table: column widths never depend on the data. Quick actions live in
@@ -128,21 +186,21 @@ export function DataTable<T>({
   quickAction?: (row: T) => ReactNode
   isSticky?: boolean
 }) {
-  const actionsClassName = quickAction ? 'w-24 @5xl:w-38' : 'w-14'
+  const table = useColumns(columns, quickAction ? quickActionSize : menuSize)
   return (
-    <table aria-label={label} className="w-full table-fixed border-separate border-spacing-0 text-sm">
-      <HeaderRow
-        columns={columns}
-        sorting={sorting}
-        actionsClassName={actionsClassName}
-        isSticky={isSticky}
-      />
+    <table
+      ref={table.ref}
+      aria-label={label}
+      className="w-full table-fixed border-separate border-spacing-0 text-sm"
+    >
+      {table.colgroup}
+      <HeaderRow columns={table.columns} sorting={sorting} isSticky={isSticky} />
       <tbody>
         {rows.map((row) => (
           <Row
             key={rowKey(row)}
             row={row}
-            columns={columns}
+            columns={table.columns}
             menu={menu}
             onOpen={onOpen}
             quickAction={quickAction}
@@ -181,8 +239,8 @@ export function Row<T>({
         className,
       )}
     >
-      {columns.map(({ id, cell, className: size, align }) => (
-        <td key={id} className={cx('cell h-13', align === 'right' && 'text-right', size)}>
+      {columns.map(({ id, cell, align }) => (
+        <td key={id} className={cx('cell h-13', align === 'right' && 'text-right')}>
           {cell(row)}
         </td>
       ))}

@@ -1,5 +1,6 @@
 import { Button, FieldError, Input, Label, ListBox, Select, Spinner, TextArea, TextField } from '@heroui/react'
-import { CircleAlert } from 'lucide-react'
+import { Check, CircleAlert } from 'lucide-react'
+import { motion } from 'motion/react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { ApiError } from '@/api/http'
 
@@ -125,12 +126,29 @@ export function FormError({ children }: { children?: ReactNode }) {
   )
 }
 
-export function SubmitButton({ isPending, children }: { isPending: boolean; children: ReactNode }) {
+/** Shows how the request goes: a spinner, a tick while the form closes, a shake on refusal. */
+export function SubmitButton({
+  request,
+  children,
+}: {
+  request: { isPending: boolean; isSuccess: boolean; isError: boolean }
+  children: ReactNode
+}) {
   return (
-    <Button type="submit" size="lg" fullWidth isPending={isPending}>
-      {isPending ? <Spinner size="sm" color="current" /> : null}
-      {children}
-    </Button>
+    <motion.div
+      animate={request.isError ? { x: [0, -5, 5, -3, 0] } : { x: 0 }}
+      transition={{ duration: 0.25 }}
+    >
+      <Button type="submit" size="lg" fullWidth isPending={request.isPending}>
+        {request.isPending ? <Spinner size="sm" color="current" /> : null}
+        {request.isSuccess ? (
+          <motion.span initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+            <Check aria-hidden />
+          </motion.span>
+        ) : null}
+        {children}
+      </Button>
+    </motion.div>
   )
 }
 

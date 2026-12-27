@@ -10,7 +10,15 @@
     <title>LedgerLite</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Same as src/components/Splash.tsx, shown until the scripts are loaded. -->
+      <div class="splash" role="status" aria-label="Загрузка LedgerLite">
+        <img src="/favicon.svg" alt="" width="56" height="56" />
+        <span class="splash-name">LedgerLite</span>
+        <span class="splash-line"></span>
+      </div>
+    </div>
+    <noscript>Для работы LedgerLite нужен JavaScript.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

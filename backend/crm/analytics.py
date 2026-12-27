@@ -79,8 +79,22 @@ def report(user, *, months=6, manager=None, client=None):
             :RECENT_PAYMENTS
         ],
     }
+    if client:
+        figures["discipline"] = _discipline(received)
     # The key exists for the owner only: a manager's answer does not even hint at a team.
     return figures if team is None else {**figures, "managers": team}
+
+
+def _discipline(received):
+    """How a client keeps to due dates: payments made in time and the usual delay of the rest."""
+    dates = received.values_list("paid_on", "invoice__due_on")
+    delays = [(paid_on - due_on).days for paid_on, due_on in dates]
+    late = [days for days in delays if days > 0]
+    return {
+        "payments": len(delays),
+        "on_time": len(delays) - len(late),
+        "average_delay": round(sum(late) / len(late)) if late else 0,
+    }
 
 
 def _by_month(issued, received, since, months):

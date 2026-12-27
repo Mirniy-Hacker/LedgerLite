@@ -1,4 +1,4 @@
-import { Button } from '@heroui/react'
+import { Button, Spinner } from '@heroui/react'
 
 export function MoreButton({
   query,
@@ -13,6 +13,7 @@ export function MoreButton({
         isPending={query.isFetchingNextPage}
         onPress={() => query.fetchNextPage()}
       >
+        {query.isFetchingNextPage ? <Spinner size="sm" color="current" /> : null}
         {query.isFetchingNextPage ? 'Загружаем…' : 'Показать ещё'}
       </Button>
     </div>

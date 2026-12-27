@@ -1,10 +1,10 @@
-import { Button } from '@heroui/react'
+import { Button, Spinner } from '@heroui/react'
 import { Ban, HandCoins, Mail, Phone, Send, UserRound } from 'lucide-react'
 import { motion } from 'motion/react'
 import type { ComponentType, ReactNode } from 'react'
 import { useClient, useInvoices, useSession } from '@/api/queries'
 import type { InvoiceDetail, InvoiceEvent } from '@/api/types'
-import { cx, Money, PeekLink, StatusChip } from '@/components/bits'
+import { cx, LiveMoney, Money, PeekLink, StatusChip } from '@/components/bits'
 import type { CardTab } from '@/components/CardTabs'
 import { MoreMenu } from '@/components/Menu'
 import type { QuickControls } from '@/components/QuickFrame'
@@ -85,7 +85,7 @@ export function PaidBar({ invoice, className }: { invoice: InvoiceDetail; classN
         className={cx('h-full', invoice.status === 'refunded' ? 'bg-refund-tone' : 'bg-accent')}
         initial={{ width: 0 }}
         animate={{ width: `${share}%` }}
-        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.25 }}
       />
     </div>
   )
@@ -149,9 +149,9 @@ export function InvoiceHead({
               {isOpen ? 'Осталось' : isRefunded ? 'Возврат оформлен на' : 'Остаток'}
             </p>
             {isOpen || isRefunded ? (
-              <Money
+              <LiveMoney
                 value={isOpen ? invoice.balance : invoice.paid_amount}
-                className="block text-2xl leading-tight font-semibold tracking-tight"
+                className="block! text-2xl leading-tight font-semibold tracking-tight"
               />
             ) : (
               <p className="text-success-tone text-lg leading-snug font-semibold">
@@ -188,7 +188,8 @@ export function InvoiceHead({
 }
 
 export function InvoiceActions({ invoice }: { invoice: InvoiceDetail }) {
-  const { pay, markSent } = useActions()
+  const { pay, markSent, changing } = useActions()
+  const isChanging = changing === invoice.id
   return (
     <>
       <Button onPress={() => pay(invoice)}>
@@ -196,8 +197,8 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail }) {
         Внести оплату
       </Button>
       {invoice.status === 'issued' ? (
-        <Button variant="outline" onPress={() => markSent(invoice)}>
-          <Send />
+        <Button variant="outline" isPending={isChanging} onPress={() => markSent(invoice)}>
+          {isChanging ? <Spinner size="sm" color="current" /> : <Send />}
           Отметить отправку
         </Button>
       ) : null}
@@ -236,7 +237,10 @@ function PaymentItems({ invoice }: { invoice: InvoiceDetail }) {
         const isVoided = !!payment.voided_at
         const rest = left.get(payment.id)
         return (
-          <li key={payment.id} className="flex min-h-14 items-center gap-2 py-2 pr-2 pl-4 text-sm md:pl-5">
+          <li
+            key={payment.id}
+            className="flex min-h-14 items-center gap-2 py-2 pr-2 pl-4 text-sm md:pl-5"
+          >
             <div className="min-w-0 flex-1">
               <p className={cx(isVoided && 'text-muted')}>
                 {formatDate(payment.paid_on)} · {methodLabel(payment.method)}
@@ -293,38 +297,46 @@ export function ClientFacts({ invoice }: { invoice: InvoiceDetail }) {
   const isOwner = useSession().data?.user?.role === 'owner'
   const client = useClient(invoice.client.id).data
   return (
-    <div className="px-4 pb-4 text-sm md:px-5">
-      <PeekLink
-        kind="client"
-        id={invoice.client.id}
-        className="hover:text-accent font-medium transition-colors"
-      >
-        {invoice.client.name}
-      </PeekLink>
-      <Contacts
-        className="mt-1"
-        person={invoice.client.contact_person}
-        phone={invoice.client.phone}
-        email={client?.email}
-      />
-      <dl className="border-separator mt-3 grid gap-1.5 border-t pt-3">
-        <Line label="Весь долг клиента">
-          {client ? <Money value={client.outstanding} /> : '…'}
-        </Line>
-        {client && toMinor(client.overdue) > 0n ? (
-          <Line label="Из него просрочено">
-            <Money value={client.overdue} className="text-danger-tone" />
+    <div className="@container px-4 pb-4 text-sm md:px-5">
+      <div className="@xl:grid @xl:grid-cols-2 @xl:gap-8">
+        <div>
+          <PeekLink
+            kind="client"
+            id={invoice.client.id}
+            className="hover:text-accent font-medium transition-colors"
+          >
+            {invoice.client.name}
+          </PeekLink>
+          <Contacts
+            className="mt-1"
+            person={invoice.client.contact_person}
+            phone={invoice.client.phone}
+            email={client?.email}
+          />
+        </div>
+        <dl className="border-separator content-start grid gap-1.5 @max-xl:mt-3 @max-xl:border-t @max-xl:pt-3 @xl:border-l @xl:pl-8">
+          <Line label="Весь долг клиента">
+            {client ? <Money value={client.outstanding} /> : '…'}
           </Line>
-        ) : null}
-        {isOwner ? <Line label="Менеджер">{invoice.manager.name}</Line> : null}
-      </dl>
+          {client && toMinor(client.overdue) > 0n ? (
+            <Line label="Из него просрочено">
+              <Money value={client.overdue} className="text-danger-tone" />
+            </Line>
+          ) : null}
+          {isOwner ? <Line label="Менеджер">{invoice.manager.name}</Line> : null}
+        </dl>
+      </div>
     </div>
   )
 }
 
 /** The rest of what this client owes, so one call can settle everything. */
 export function useOtherInvoices(invoice: InvoiceDetail) {
-  const open = useInvoices({ client: invoice.client.id, state: 'open', ordering: 'due_on' })
+  const open = useInvoices({
+    client: invoice.client.id,
+    state: 'open',
+    ordering: 'due_on',
+  })
   return (open.data?.pages[0].results ?? []).filter((row) => row.id !== invoice.id)
 }
 
@@ -382,7 +394,15 @@ export function History({ events }: { events: InvoiceEvent[] }) {
 }
 
 export const invoiceTabs = (invoice: InvoiceDetail): CardTab[] => [
-  { id: 'payments', label: 'Оплаты', content: <PaymentItems invoice={invoice} /> },
+  {
+    id: 'payments',
+    label: 'Оплаты',
+    content: <PaymentItems invoice={invoice} />,
+  },
   { id: 'client', label: 'Клиент', content: <ClientTab invoice={invoice} /> },
-  { id: 'history', label: 'История', content: <History events={invoice.events} /> },
+  {
+    id: 'history',
+    label: 'История',
+    content: <History events={invoice.events} />,
+  },
 ]

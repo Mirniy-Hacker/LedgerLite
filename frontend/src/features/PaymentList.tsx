@@ -15,7 +15,10 @@ export function PaymentList({
     return <p className="text-muted px-4 pt-1 pb-4 text-sm md:px-5">Оплат ещё не было.</p>
   }
   return (
-    <ul aria-label={plural(payments.length, 'платёж', 'платежа', 'платежей')}>
+    <ul
+      className="@container"
+      aria-label={plural(payments.length, 'платёж', 'платежа', 'платежей')}
+    >
       {payments.map((payment) => (
         <li key={payment.id}>
           <PeekLink
@@ -27,12 +30,27 @@ export function PaymentList({
               <span className="block truncate font-medium">
                 {showClient ? payment.client : `Счёт № ${payment.number}`}
               </span>
-              <span className="text-muted block truncate text-xs">
+              <span className="text-muted block truncate text-xs @xl:hidden">
                 {formatDate(payment.paid_on)} · {methodLabel(payment.method)}
                 {showClient ? ` · № ${payment.number}` : ''}
               </span>
             </span>
-            <Money value={payment.amount} className="text-success-tone font-semibold" />
+            {/* The same facts in columns of their own where the list is wide. */}
+            <span className="text-muted hidden w-22 shrink-0 @xl:block">
+              {formatDate(payment.paid_on)}
+            </span>
+            <span className="text-muted hidden w-22 shrink-0 @xl:block">
+              {methodLabel(payment.method)}
+            </span>
+            {showClient ? (
+              <span className="text-muted hidden w-22 shrink-0 tabular-nums @2xl:block">
+                {payment.number}
+              </span>
+            ) : null}
+            <Money
+              value={payment.amount}
+              className="text-success-tone text-right font-semibold @xl:w-28"
+            />
           </PeekLink>
         </li>
       ))}

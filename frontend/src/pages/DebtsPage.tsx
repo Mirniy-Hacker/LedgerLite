@@ -8,10 +8,9 @@ import {
   Phone,
   Plus,
 } from 'lucide-react'
-import { motion } from 'motion/react'
 import { type ReactNode, useState } from 'react'
 import { useDebts, useSession } from '@/api/queries'
-import type { AgingCode, DebtRow, DebtsReport, Invoice } from '@/api/types'
+import type { AgingCode, DebtRow, DebtsReport } from '@/api/types'
 import {
   cx,
   EmptyNote,
@@ -24,11 +23,19 @@ import {
   RowsSkeleton,
 } from '@/components/bits'
 import { AgingBar } from '@/components/charts'
-import { type Column, HeaderRow, Row, useRowEvents } from '@/components/DataTable'
+import { HeaderRow, quickActionSize, Row, useColumns, useRowEvents } from '@/components/DataTable'
 import { MoreMenu } from '@/components/Menu'
+import { Reveal } from '@/components/motion'
+import { FiguresSkeleton } from '@/components/skeletons'
 import { type SortOption, Toolbar } from '@/components/Toolbar'
 import { useActions } from '@/features/actions'
-import { DueCell, InvoiceListItem, InvoiceName, PayButton } from '@/features/InvoiceTable'
+import {
+  type InvoiceColumn,
+  invoiceColumns,
+  InvoiceListItem,
+  InvoiceName,
+  PayButton,
+} from '@/features/InvoiceTable'
 import { telHref, useClientMenu, useInvoiceMenu } from '@/features/menus'
 import { days, plural } from '@/lib/dates'
 import { useManagerFilter } from '@/lib/filters'
@@ -62,7 +69,10 @@ function select(rows: DebtRow[], age: AgingCode | null, query: string, sort: str
   })
   if (sort === 'sum') found.sort((a, b) => (a.total === b.total ? 0 : a.total < b.total ? 1 : -1))
   if (sort === 'name') found.sort((a, b) => a.client.name.localeCompare(b.client.name, 'ru'))
-  return found.map(({ total, ...row }) => ({ ...row, outstanding: fromMinor(total) }))
+  return found.map(({ total, ...row }) => ({
+    ...row,
+    outstanding: fromMinor(total),
+  }))
 }
 
 function Overview({
@@ -140,52 +150,47 @@ function Overview({
   )
 }
 
-const COLUMNS: Column<Invoice>[] = [
-    {
-      id: 'name',
-      header: 'Клиент и счета',
-      cell: (invoice) => (
-        <div className="pl-7">
-          <InvoiceName invoice={invoice} heading="title" />
-        </div>
-      ),
-    },
-    {
-      id: 'due',
-      header: 'Оплатить до',
-      className: 'w-40',
-      cell: (invoice) => <DueCell invoice={invoice} />,
-    },
-    {
-      id: 'amount',
-      header: 'Сумма',
-      className: 'w-34 hidden @4xl:table-cell',
-      align: 'right',
-      cell: (invoice) => <MoneyCell value={invoice.amount} className="text-neutral-tone" />,
-    },
-    {
-      id: 'paid',
-      header: 'Оплачено',
-      className: 'w-34 hidden @3xl:table-cell',
-      align: 'right',
-      cell: (invoice) => <MoneyCell value={invoice.paid_amount} className="text-neutral-tone" />,
-    },
-    {
-      id: 'balance',
-      header: 'Остаток',
-      className: 'w-34',
-      align: 'right',
-      cell: (invoice) => <MoneyCell value={invoice.balance} className="font-medium" />,
-    },
+// Invoices hang under their client, a step to the right of its name.
+const COLUMNS: InvoiceColumn[] = [
+  {
+    id: 'name',
+    header: 'Клиент и счета',
+    size: 16,
+    isText: true,
+    cell: (invoice) => (
+      <div className="pl-7">
+        <InvoiceName invoice={invoice} heading="title" />
+      </div>
+    ),
+  },
+  {
+    ...invoiceColumns.title,
+    header: 'Клиент и счета',
+    size: 17,
+    step: 4,
+    replaces: 'name',
+    cell: (invoice) => <div className="pl-7">{invoiceColumns.title.cell(invoice)}</div>,
+  },
+  { ...invoiceColumns.number, step: 4 },
+  { ...invoiceColumns.issued, step: 4 },
+  { ...invoiceColumns.status, step: 3 },
+  invoiceColumns.due,
+  { ...invoiceColumns.dueDate, step: 5, replaces: 'due' },
+  { ...invoiceColumns.dueState, step: 5 },
+  { ...invoiceColumns.amount, step: 2 },
+  { ...invoiceColumns.paid, step: 1 },
+  invoiceColumns.balance,
 ]
 
 function ClientGroup({
   row,
+  columns,
   showManager,
   isOpen,
   onToggle,
 }: {
   row: DebtRow
+  columns: InvoiceColumn[]
   showManager: boolean
   isOpen: boolean
   onToggle: () => void
@@ -197,9 +202,23 @@ function ClientGroup({
   const events = useRowEvents(() => menu, onToggle)
   const oldest = Math.max(...row.invoices.map((invoice) => invoice.days_overdue))
 
+  // With a column for the number there is room to tell about the client in one line.
+  const isSplit = columns.some(({ id }) => id === 'number')
+  const about = [
+    client.contact_person || (isSplit ? '' : client.phone),
+    isSplit && client.phone,
+    showManager && `ведёт ${row.manager.name}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const overdue = (
+    <span className="text-muted text-xs whitespace-nowrap">
+      {oldest ? `просрочка ${days(oldest)}` : 'без просрочки'}
+    </span>
+  )
   // The group line fills the same columns as its invoices, so the figures line up.
   const cells: Record<string, ReactNode> = {
-    name: (
+    [isSplit ? 'title' : 'name']: (
       <div className="flex items-center gap-1.5">
         <button
           type="button"
@@ -210,27 +229,23 @@ function ClientGroup({
         >
           <ChevronRight className={cx('size-4 transition-transform', isOpen && 'rotate-90')} />
         </button>
-        <span className="min-w-0">
+        <span className={cx('min-w-0', isSplit && 'flex items-baseline gap-3')}>
           <PeekLink
             kind="client"
             id={client.id}
-            className="hover:text-accent block truncate leading-5 font-semibold transition-colors"
+            className={cx(
+              'hover:text-accent block truncate leading-5 font-semibold transition-colors',
+              isSplit && 'max-w-4/5 shrink-0',
+            )}
           >
             {client.name}
           </PeekLink>
-          <span className="text-muted block truncate text-xs">
-            {[client.contact_person || client.phone, showManager && `ведёт ${row.manager.name}`]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
+          <span className="text-muted block truncate text-xs">{about}</span>
         </span>
       </div>
     ),
-    due: oldest ? (
-      <span className="text-muted text-xs">просрочка {days(oldest)}</span>
-    ) : (
-      <span className="text-muted text-xs">без просрочки</span>
-    ),
+    due: overdue,
+    dueState: overdue,
     balance: <MoneyCell value={row.outstanding} className="font-semibold" />,
   }
 
@@ -240,14 +255,17 @@ function ClientGroup({
         {...events}
         className="bg-surface-secondary/70 hover:bg-surface-secondary cursor-pointer transition-colors"
       >
-        {COLUMNS.map(({ id, className, align }) => (
-          <td
-            key={id}
-            className={cx('cell h-13', align === 'right' && 'text-right', className, isOpen && 'border-b')}
-          >
-            {cells[id]}
-          </td>
-        ))}
+        {columns
+          .filter(({ id }) => !isSplit || (id !== 'number' && id !== 'issued'))
+          .map(({ id, align }) => (
+            <td
+              key={id}
+              colSpan={id === 'title' ? 3 : undefined}
+              className={cx('cell h-13', align === 'right' && 'text-right', isOpen && 'border-b')}
+            >
+              {cells[id]}
+            </td>
+          ))}
         <td className={cx('cell', isOpen && 'border-b')}>
           <div className="flex items-center justify-end gap-1">
             {client.phone ? (
@@ -268,7 +286,8 @@ function ClientGroup({
             <Row
               key={invoice.id}
               row={invoice}
-              columns={COLUMNS}
+              className="motion-safe:animate-appear"
+              columns={columns}
               menu={invoiceMenu}
               onOpen={() => peek.open('invoice', invoice.id)}
               quickAction={() => <PayButton invoice={invoice} />}
@@ -276,6 +295,42 @@ function ClientGroup({
           ))
         : null}
     </tbody>
+  )
+}
+
+function DebtsTable({
+  rows,
+  showManager,
+  isOpen,
+  onToggle,
+}: {
+  rows: DebtRow[]
+  showManager: boolean
+  isOpen: (client: number) => boolean
+  onToggle: (client: number) => void
+}) {
+  const { ref, columns, colgroup } = useColumns(COLUMNS, quickActionSize)
+  return (
+    <Panel className="@container">
+      <table
+        ref={ref}
+        aria-label="Задолженности по клиентам"
+        className="w-full table-fixed border-separate border-spacing-0 text-sm"
+      >
+        {colgroup}
+        <HeaderRow columns={columns.map((column) => ({ ...column, sort: undefined }))} isSticky />
+        {rows.map((row) => (
+          <ClientGroup
+            key={row.client.id}
+            row={row}
+            columns={columns}
+            showManager={showManager}
+            isOpen={isOpen(row.client.id)}
+            onToggle={() => onToggle(row.client.id)}
+          />
+        ))}
+      </table>
+    </Panel>
   )
 }
 
@@ -329,13 +384,8 @@ function DebtorItem({
           <ChevronDown className={cx('size-5 transition-transform', isOpen && 'rotate-180')} />
         </button>
       </div>
-      {isOpen ? (
-        <motion.ul
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.18 }}
-          className="bg-surface-secondary divide-separator border-separator divide-y border-t"
-        >
+      <Reveal isOpen={isOpen}>
+        <ul className="bg-surface-secondary divide-separator border-separator divide-y border-t">
           {invoices.map((invoice) => (
             <InvoiceListItem key={invoice.id} invoice={invoice} heading="title" />
           ))}
@@ -350,8 +400,8 @@ function DebtorItem({
               </a>
             </li>
           ) : null}
-        </motion.ul>
-      ) : null}
+        </ul>
+      </Reveal>
     </li>
   )
 }
@@ -395,7 +445,10 @@ export function DebtsPage() {
             onChange: setAge,
             options: [
               { id: '', label: 'Любая давность' },
-              ...Object.entries(AGING).map(([id, { label }]) => ({ id, label })),
+              ...Object.entries(AGING).map(([id, { label }]) => ({
+                id,
+                label,
+              })),
             ],
             isInline: true,
           },
@@ -429,9 +482,12 @@ export function DebtsPage() {
           <LoadError error={debts.error} retry={() => debts.refetch()} />
         </Panel>
       ) : !summary ? (
-        <Panel>
-          <RowsSkeleton rows={10} />
-        </Panel>
+        <div className="grid gap-3 md:gap-4">
+          <FiguresSkeleton count={3} />
+          <Panel>
+            <RowsSkeleton rows={8} />
+          </Panel>
+        </div>
       ) : (
         <div className={cx('transition-opacity', debts.isPlaceholderData && 'opacity-60')}>
           <Overview summary={summary} age={age} onAge={(code) => setAge(code ?? '')} />
@@ -449,23 +505,12 @@ export function DebtsPage() {
               </EmptyNote>
             </Panel>
           ) : isWide ? (
-            <Panel className="@container">
-              <table
-                aria-label="Задолженности по клиентам"
-                className="w-full table-fixed border-separate border-spacing-0 text-sm"
-              >
-                <HeaderRow columns={COLUMNS} actionsClassName="w-24 @5xl:w-38" isSticky />
-                {rows.map((row) => (
-                  <ClientGroup
-                    key={row.client.id}
-                    row={row}
-                    showManager={showManager}
-                    isOpen={!flipped.has(row.client.id)}
-                    onToggle={() => toggle(row.client.id)}
-                  />
-                ))}
-              </table>
-            </Panel>
+            <DebtsTable
+              rows={rows}
+              showManager={showManager}
+              isOpen={(id) => !flipped.has(id)}
+              onToggle={toggle}
+            />
           ) : (
             <Panel>
               <ul className="divide-separator divide-y">

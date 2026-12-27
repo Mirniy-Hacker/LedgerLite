@@ -1,6 +1,7 @@
 import { Button, Skeleton } from '@heroui/react'
 import { CloudOff, FileQuestion, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { motion } from 'motion/react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router'
 import { ApiError } from '@/api/http'
 import type { Invoice, InvoiceStatus } from '@/api/types'
@@ -14,6 +15,27 @@ export const cx = (...parts: (string | false | null | undefined)[]) => parts.fil
 export function Money({ value, className }: { value: string; className?: string }) {
   return (
     <span className={cx('whitespace-nowrap tabular-nums', className)}>{formatMoney(value)}</span>
+  )
+}
+
+/**
+ * An amount that settles into place when the server has confirmed a new one. The figure
+ * itself never runs through values that do not exist, and nothing moves on first sight.
+ */
+export function LiveMoney({ value, className }: { value: string; className?: string }) {
+  const isShown = useRef(false)
+  useEffect(() => {
+    isShown.current = true
+  }, [])
+  return (
+    <motion.span
+      key={value}
+      className={cx('inline-block', className)}
+      initial={isShown.current ? { opacity: 0, y: 5 } : false}
+      animate={{ opacity: 1, y: 0 }}
+    >
+      <Money value={value} />
+    </motion.span>
   )
 }
 
@@ -78,6 +100,11 @@ export function PeekLink({
   )
 }
 
+/** Buttons side by side; one that does not fit takes the next line instead of the edge. */
+export function ActionRow({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx('flex flex-wrap gap-2 *:min-w-0 *:grow', className)}>{children}</div>
+}
+
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <section className={cx('bg-surface shadow-surface overflow-clip rounded-2xl', className)}>
@@ -108,7 +135,8 @@ export function PanelHeader({
 
 export interface Figure {
   label: string
-  value: string
+  /** Nothing yet: a placeholder is shown, never a zero that may be wrong. */
+  value: string | undefined
   note?: ReactNode
   tone?: 'danger' | 'success'
   /** The list behind the figure; the whole cell opens it. */
@@ -141,16 +169,18 @@ export function Figures({ items, className }: { items: Figure[]; className?: str
             className={cx(
               'mt-0.5 text-lg leading-tight font-semibold tracking-tight @4xl:text-2xl',
               isThree && '@max-lg:in-[div:last-child]:ml-auto',
-              tone === 'danger' && toMinor(value) > 0n && 'text-danger-tone',
-              tone === 'success' && toMinor(value) > 0n && 'text-success-tone',
+              tone === 'danger' && value && toMinor(value) > 0n && 'text-danger-tone',
+              tone === 'success' && value && toMinor(value) > 0n && 'text-success-tone',
             )}
           >
-            {to ? (
+            {value === undefined ? (
+              <Skeleton className="my-0.5 h-6 w-28 max-w-full rounded-md" />
+            ) : to ? (
               <Link to={to} className="after:absolute after:inset-0">
-                <Money value={value} />
+                <LiveMoney value={value} />
               </Link>
             ) : (
-              <Money value={value} />
+              <LiveMoney value={value} />
             )}
           </dd>
           {note ? (

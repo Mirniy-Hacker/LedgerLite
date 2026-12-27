@@ -89,6 +89,81 @@
   --color-refund-tone-soft: var(--tone-refund-soft);
 }
 
+/* Rows that unfold inside a table, where heights cannot be animated. */
+@theme {
+  --animate-appear: appear 180ms ease-out;
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+}
+
+/* The first screen, before and right after the scripts arrive: see index.html. */
+.splash {
+  display: grid;
+  min-height: 100dvh;
+  place-content: center;
+  justify-items: center;
+  gap: 0.875rem;
+  animation: appear 200ms ease-out;
+}
+
+.splash-name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.splash-line {
+  position: relative;
+  overflow: hidden;
+  width: 7.5rem;
+  height: 3px;
+  border-radius: 9px;
+  background: var(--surface-tertiary);
+}
+
+.splash-line::after {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--accent);
+  content: '';
+  animation: splash-run 1.1s ease-in-out infinite;
+}
+
+@keyframes splash-run {
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 250%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    animation: none;
+  }
+
+  .splash-line::after {
+    width: 100%;
+    opacity: 0.35;
+    animation: none;
+  }
+}
+
+/* Large high monitors are read from further away: everything grows by an eighth. */
+@media (min-width: 2400px) and (min-height: 1200px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+
 @layer base {
   body {
     @apply bg-background text-foreground font-sans antialiased;
@@ -132,6 +207,11 @@
 
   .menu-item > svg {
     @apply text-muted size-4;
+  }
+
+  .toast {
+    --toast-enter-duration: 250ms;
+    --toast-exit-duration: 200ms;
   }
 
   .modal__dialog,

@@ -43,7 +43,7 @@ class InvoiceFilters(ListFilters):
     ordering = ordering_field(selectors.INVOICE_ORDERING)
     client = serializers.IntegerField(required=False, allow_null=True, default=None)
     state = serializers.ChoiceField(
-        choices=["", "open", "overdue", *InvoiceStatus.values], required=False, default=""
+        choices=["", "open", "closed", "overdue", *InvoiceStatus.values], required=False, default=""
     )
 
 

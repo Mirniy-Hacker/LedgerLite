@@ -16,6 +16,7 @@ export function ReasonForm({
   onSubmit: (reason: string, onError: (error: unknown) => void) => void
 }) {
   const [reason, setReason] = useState('')
+  const [isSent, setSent] = useState(false)
   const errors = useFormErrors()
   return (
     <form
@@ -24,8 +25,12 @@ export function ReasonForm({
       className="grid grid-cols-1 gap-4"
       onSubmit={(event) => {
         event.preventDefault()
-        if (errors.set({ reason: !reason.trim() && 'Укажите причину' }) || isPending) return
-        onSubmit(reason.trim(), (error) => errors.fromServer(error, []))
+        if (errors.set({ reason: !reason.trim() && 'Укажите причину' }) || isSent) return
+        setSent(true)
+        onSubmit(reason.trim(), (error) => {
+          setSent(false)
+          errors.fromServer(error, [])
+        })
       }}
     >
       <div className="text-neutral-tone text-sm leading-relaxed">{children}</div>
@@ -43,7 +48,11 @@ export function ReasonForm({
         required
       />
       <FormError>{errors.general}</FormError>
-      <SubmitButton isPending={isPending}>{submitLabel}</SubmitButton>
+      <SubmitButton
+        request={{ isPending, isSuccess: isSent && !isPending, isError: !!errors.general }}
+      >
+        {submitLabel}
+      </SubmitButton>
     </form>
   )
 }

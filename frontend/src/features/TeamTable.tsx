@@ -61,16 +61,22 @@ export function TeamTable({ rows, selected, onSelect }: Props) {
             <th scope="col" className="cell h-8 py-0! text-left">
               Менеджер
             </th>
+            <th scope="col" className="cell hidden w-24 py-0! text-right @4xl:table-cell">
+              Клиенты
+            </th>
             {MONEY.map(([label, key]) => (
               <th
                 key={key}
                 scope="col"
-                className={cx('cell w-34 py-0! text-right', key === 'issued' && 'hidden @3xl:table-cell')}
+                className={cx(
+                  'cell w-34 @4xl:w-31 py-0! text-right',
+                  key === 'issued' && 'hidden @3xl:table-cell',
+                )}
               >
                 {label}
               </th>
             ))}
-            <th scope="col" className="cell hidden w-44 py-0! pr-5! text-left @4xl:table-cell">
+            <th scope="col" className="cell hidden w-40 py-0! pr-5! text-left @4xl:table-cell">
               Доля просрочки
             </th>
           </tr>
@@ -86,12 +92,18 @@ export function TeamTable({ rows, selected, onSelect }: Props) {
             >
               <td className="cell h-12 py-0!">
                 <Name row={row} selected={selected} onSelect={onSelect} />
-                <span className="text-muted block text-xs">{clients(row)}</span>
+                <span className="text-muted block text-xs @4xl:hidden">{clients(row)}</span>
+              </td>
+              <td className="cell hidden py-0! text-right tabular-nums @4xl:table-cell">
+                {row.clients}
               </td>
               {MONEY.map(([, key, tone]) => (
                 <td
                   key={key}
-                  className={cx('cell py-0! text-right', key === 'issued' && 'hidden @3xl:table-cell')}
+                  className={cx(
+                    'cell py-0! text-right',
+                    key === 'issued' && 'hidden @3xl:table-cell',
+                  )}
                 >
                   <MoneyCell value={row[key]} className={tone} />
                 </td>

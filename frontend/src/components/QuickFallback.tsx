@@ -1,7 +1,8 @@
 import { Drawer } from '@heroui/react'
 import { ApiError } from '@/api/http'
-import { LoadError, NotFoundNote, RowsSkeleton } from './bits'
+import { LoadError, NotFoundNote } from './bits'
 import type { QuickControls } from './QuickFrame'
+import { CardSkeleton } from './skeletons'
 
 /** The side panel before its record arrives, or instead of it. */
 export function QuickFallback({
@@ -26,7 +27,7 @@ export function QuickFallback({
       ) : query.isError ? (
         <LoadError error={query.error} retry={() => query.refetch()} />
       ) : (
-        <RowsSkeleton />
+        <CardSkeleton />
       )}
     </div>
   )

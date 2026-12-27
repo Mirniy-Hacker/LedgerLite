@@ -18,6 +18,9 @@ export function addDays(iso: string, days: number) {
   return toIso(date)
 }
 
+export const daysBetween = (from: string, to: string) =>
+  Math.round((fromIso(to).getTime() - fromIso(from).getTime()) / 86_400_000)
+
 const short = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' })
 const moment = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
@@ -45,7 +48,7 @@ export const days = (count: number) => plural(count, 'день', 'дня', 'дн
 
 export function dueLabel(dueOn: string, daysOverdue: number) {
   if (daysOverdue > 0) return `Просрочен на ${days(daysOverdue)}`
-  const left = Math.round((fromIso(dueOn).getTime() - fromIso(todayIso()).getTime()) / 86_400_000)
+  const left = daysBetween(todayIso(), dueOn)
   if (left === 0) return 'Срок сегодня'
   if (left === 1) return 'Срок завтра'
   return `До ${formatDate(dueOn)}`
@@ -60,6 +63,6 @@ export const formatMonthLong = (iso: string) => monthLong.format(fromIso(iso)).r
 /** The second line under a due date. */
 export function dueHint(dueOn: string, daysOverdue: number) {
   if (daysOverdue > 0) return `Просрочен на ${days(daysOverdue)}`
-  const left = Math.round((fromIso(dueOn).getTime() - fromIso(todayIso()).getTime()) / 86_400_000)
+  const left = daysBetween(todayIso(), dueOn)
   return left <= 0 ? 'Срок сегодня' : left === 1 ? 'Срок завтра' : `через ${days(left)}`
 }

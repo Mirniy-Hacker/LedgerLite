@@ -8,13 +8,14 @@ import { type CardTab, CardTabs } from '@/components/CardTabs'
 import { AgingBar, AgingRows, MonthsChart, MonthsLegend } from '@/components/charts'
 import { CreateMenu } from '@/components/CreateMenu'
 import { FormSheet } from '@/components/FormSheet'
+import { OverviewSkeleton } from '@/components/skeletons'
 import { Toolbar } from '@/components/Toolbar'
 import { InvoiceListItem } from '@/features/InvoiceTable'
 import { PaymentList } from '@/features/PaymentList'
 import { TeamList, TeamTable } from '@/features/TeamTable'
 import { formatDate, plural } from '@/lib/dates'
 import { useManagerFilter } from '@/lib/filters'
-import { useFittingRows, useIsRoomy, useIsWide, useParam } from '@/lib/hooks'
+import { useFittingRows, useIsRoomy, useIsUltrawide, useIsWide, useParam } from '@/lib/hooks'
 import { percent } from '@/lib/money'
 
 const PERIODS = [
@@ -157,7 +158,7 @@ function Team({
 }
 
 function useOverdue(manager: number | null) {
-  return useInvoices({ state: 'overdue', manager, ordering: 'due_on', page_size: 12 })
+  return useInvoices({ state: 'overdue', manager, ordering: 'due_on', page_size: 20 })
 }
 
 /** Who to call first: the longest overdue invoices, as many as the screen has room for. */
@@ -228,6 +229,7 @@ function Cards({
   onManager: (id: number | null) => void
 }) {
   const isRoomy = useIsRoomy()
+  const isUltrawide = useIsUltrawide()
   const link = useSectionLink()
   const overdueCount = useOverdue(manager).data?.pages[0].count
 
@@ -280,6 +282,21 @@ function Cards({
       <>
         <CardTabs name="figures" label="Показатели" tabs={[chart, aging, ...team]} />
         <CardTabs name="attention" label="Требует внимания" tabs={[overdue, payments]} />
+      </>
+    )
+  }
+  if (isUltrawide) {
+    return (
+      <>
+        <div className="grid min-h-0 grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
+          <CardTabs label="Показатели" tabs={[chart]} className="overflow-visible!" />
+          <CardTabs label="Долг" tabs={[aging]} />
+        </div>
+        <div className="grid min-h-0 auto-cols-[minmax(0,1fr)] grid-flow-col gap-4">
+          <CardTabs label="Просрочены" tabs={[overdue]} />
+          {team.length ? <CardTabs label="Команда" tabs={team} /> : null}
+          <CardTabs label="Оплаты" tabs={[payments]} />
+        </div>
       </>
     )
   }
@@ -338,14 +355,12 @@ export function OverviewPage() {
           <LoadError error={analytics.error} retry={() => analytics.refetch()} />
         </Panel>
       ) : !data ? (
-        <Panel>
-          <RowsSkeleton rows={8} />
-        </Panel>
+        <OverviewSkeleton />
       ) : (
         // Everything on one screen from 1024px up: the rows share the height that is left.
         <div
           className={cx(
-            'grid grid-cols-1 gap-3 transition-opacity md:gap-4 lg:h-[calc(100dvh-5rem)] lg:min-h-[34rem] lg:grid-rows-[auto_minmax(0,1.15fr)_minmax(0,1fr)]',
+            'grid grid-cols-1 gap-3 transition-opacity md:gap-4 lg:h-[calc(100dvh-5rem)] lg:min-h-[34rem] lg:grid-rows-[auto_minmax(0,1.15fr)_minmax(0,1fr)] min-[2200px]:grid-rows-[auto_minmax(0,1fr)_minmax(0,1fr)]',
             analytics.isPlaceholderData && 'opacity-60',
           )}
         >
