@@ -1,16 +1,32 @@
 import { Button, Skeleton } from '@heroui/react'
-import { CloudOff, type LucideIcon } from 'lucide-react'
+import { CloudOff, FileQuestion, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Link, useLocation } from 'react-router'
 import { ApiError } from '@/api/http'
 import type { Invoice, InvoiceStatus } from '@/api/types'
 import { dueLabel } from '@/lib/dates'
+import { type PeekKind, peekSearch } from '@/lib/hooks'
 import { STATUS } from '@/lib/labels'
-import { formatMoney } from '@/lib/money'
+import { formatMoney, moneyParts, toMinor } from '@/lib/money'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
 
 export function Money({ value, className }: { value: string; className?: string }) {
-  return <span className={cx('whitespace-nowrap', !className?.includes('proportional') && 'tabular-nums', className)}>{formatMoney(value)}</span>
+  return (
+    <span className={cx('whitespace-nowrap tabular-nums', className)}>{formatMoney(value)}</span>
+  )
+}
+
+/** For columns: kopecks are always there, so digits line up, but they step back. */
+export function MoneyCell({ value, className }: { value: string; className?: string }) {
+  if (toMinor(value) === 0n) return <span className="text-muted">—</span>
+  const [whole, rest] = moneyParts(value)
+  return (
+    <span className={cx('whitespace-nowrap tabular-nums', className)}>
+      {whole}
+      <span className="font-normal opacity-55">{rest}</span>
+    </span>
+  )
 }
 
 export function StatusChip({ status }: { status: InvoiceStatus }) {
@@ -18,10 +34,11 @@ export function StatusChip({ status }: { status: InvoiceStatus }) {
   return (
     <span
       className={cx(
-        'inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap',
+        'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap',
         tone,
       )}
     >
+      <span className="size-1.5 rounded-full bg-current opacity-70" aria-hidden />
       {label}
     </span>
   )
@@ -36,31 +53,94 @@ export function DueLabel({ invoice, className }: { invoice: Invoice; className?:
   )
 }
 
+/** Opens a client or an invoice over the current screen, without leaving it. */
+export function PeekLink({
+  kind,
+  id,
+  className,
+  children,
+}: {
+  kind: PeekKind
+  id: number
+  className?: string
+  children: ReactNode
+}) {
+  const { search, state } = useLocation()
+  return (
+    <Link
+      to={{ search: peekSearch(search, kind, id) }}
+      state={{ peek: (state?.peek ?? 0) + 1 }}
+      preventScrollReset
+      className={className}
+    >
+      {children}
+    </Link>
+  )
+}
+
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <section className={cx('bg-surface shadow-surface overflow-hidden rounded-2xl', className)}>
+    <section className={cx('bg-surface shadow-surface overflow-clip rounded-xl', className)}>
       {children}
     </section>
   )
 }
 
-export function PageHeader({
+export function PanelHeader({
   title,
-  action,
+  note,
   children,
 }: {
   title: string
-  action?: ReactNode
+  note?: ReactNode
   children?: ReactNode
 }) {
   return (
-    <header className="mb-4 md:mb-6">
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight md:text-[1.75rem]">{title}</h1>
-        {action}
-      </div>
+    <header className="flex min-h-12 items-center justify-between gap-3 px-4 pt-2 pb-1 md:px-5">
+      <h2 className="flex min-w-0 items-baseline gap-2 text-[0.9375rem] font-semibold">
+        <span className="truncate">{title}</span>
+        {note ? <span className="text-muted shrink-0 text-sm font-normal">{note}</span> : null}
+      </h2>
       {children}
     </header>
+  )
+}
+
+export interface Figure {
+  label: string
+  value: string
+  note?: ReactNode
+  tone?: 'danger' | 'success'
+}
+
+/** Key figures in one strip, split by hairlines. Two by two on phones. */
+export function Figures({ items, className }: { items: Figure[]; className?: string }) {
+  return (
+    <dl
+      className={cx(
+        'bg-separator grid grid-cols-2 gap-px',
+        items.length === 3
+          ? '@lg:grid-cols-3 @max-lg:*:first:col-span-2'
+          : '@xl:grid-cols-4',
+        className,
+      )}
+    >
+      {items.map(({ label, value, note, tone }) => (
+        <div key={label} className="bg-surface min-w-0 px-4 py-3 md:first:pl-5 @4xl:px-5">
+          <dt className="text-muted text-[0.8125rem]">{label}</dt>
+          <dd
+            className={cx(
+              'mt-0.5 text-lg leading-tight @4xl:text-[1.375rem] font-semibold tracking-tight',
+              tone === 'danger' && toMinor(value) > 0n && 'text-danger-tone',
+              tone === 'success' && toMinor(value) > 0n && 'text-success-tone',
+            )}
+          >
+            <Money value={value} />
+          </dd>
+          {note ? <dd className="text-muted mt-0.5 text-[0.8125rem]">{note}</dd> : null}
+        </div>
+      ))}
+    </dl>
   )
 }
 
@@ -76,7 +156,7 @@ export function EmptyNote({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center px-6 py-14 text-center">
+    <div className="flex flex-col items-center px-6 py-10 text-center">
       <Icon className="text-muted mb-3 size-7" strokeWidth={1.6} aria-hidden />
       <p className="font-medium">{title}</p>
       {children ? <p className="text-muted mt-1 max-w-xs text-sm">{children}</p> : null}
@@ -101,11 +181,27 @@ export function LoadError({ error, retry }: { error: unknown; retry: () => void 
   )
 }
 
+export function NotFoundNote() {
+  return (
+    <EmptyNote
+      icon={FileQuestion}
+      title="Здесь ничего нет"
+      action={
+        <Link to="/overview" className="text-accent font-medium underline underline-offset-4">
+          К обзору
+        </Link>
+      }
+    >
+      Запись удалена, перемещена или недоступна вашей учётной записи.
+    </EmptyNote>
+  )
+}
+
 export function RowsSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div aria-busy="true" aria-label="Загрузка" className="divide-separator divide-y">
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex items-center justify-between gap-6 px-4 py-4 md:px-5">
+        <div key={index} className="flex items-center justify-between gap-6 px-4 py-3 md:px-5">
           <div className="grid flex-1 gap-2">
             <Skeleton className="h-4 w-3/5 rounded-md" />
             <Skeleton className="h-3 w-2/5 rounded-md" />

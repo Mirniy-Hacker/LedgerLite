@@ -1,6 +1,15 @@
 /** Changes data: run against a local or disposable environment only. */
 import { expect, test } from '@playwright/test'
-import { api, expectNoSidewaysScroll, isoDay, prepareInvoice, signIn, unique } from './helpers'
+import {
+  api,
+  expectNoSidewaysScroll,
+  isoDay,
+  line,
+  panel,
+  prepareInvoice,
+  signIn,
+  unique,
+} from './helpers'
 
 const money = (text: string) => new RegExp(text.replaceAll(' ', '\\s'))
 
@@ -14,39 +23,41 @@ test('client, invoice, partial payments up to fully paid', async ({ page }) => {
   await page.getByRole('button', { name: 'Добавить клиента' }).click()
   await expect(page.getByRole('heading', { name })).toBeVisible()
 
-  await page.getByRole('main').getByRole('button', { name: 'Новый счёт' }).click()
+  // The new client opens over the list, and the invoice over the client.
+  const card = panel(page).filter({ hasText: /Счёт №|Сведения/ })
+  const form = panel(page).filter({ has: page.getByLabel('Сумма оплаты') })
+  await card.getByRole('button', { name: 'Новый счёт' }).click()
   await page.getByLabel('За что счёт').fill('Разработка')
   await page.getByLabel('Сумма').fill('1 000,50')
   await page.getByRole('button', { name: '30 дней' }).click()
   await page.getByRole('button', { name: 'Создать счёт' }).click()
   await expect(page.getByRole('heading', { name: 'Разработка' })).toBeVisible()
-  const main = page.getByRole('main')
-  await expect(main.getByText('Выставлен', { exact: true }).first()).toBeVisible()
+  await expect(card.getByText('Выставлен', { exact: true }).first()).toBeVisible()
 
   async function pay(amount: string) {
-    await main.getByRole('button', { name: 'Внести оплату' }).click()
+    await card.getByRole('button', { name: 'Внести оплату' }).click()
     await page.getByLabel('Сумма оплаты').fill(amount)
-    await page.getByRole('dialog').getByRole('button', { name: 'Внести оплату' }).click()
+    await form.getByRole('button', { name: 'Внести оплату' }).click()
     await expect(page.getByLabel('Сумма оплаты')).toBeHidden()
   }
 
-  await main.getByRole('button', { name: 'Внести оплату' }).click()
+  await card.getByRole('button', { name: 'Внести оплату' }).click()
   await page.getByLabel('Сумма оплаты').fill('1000,51')
-  await page.getByRole('dialog').getByRole('button', { name: 'Внести оплату' }).click()
+  await form.getByRole('button', { name: 'Внести оплату' }).click()
   await expect(page.getByText(/Больше остатка/)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByLabel('Сумма оплаты')).toBeHidden()
 
   await pay('400')
-  await expect(main.getByText('Частично оплачен', { exact: true })).toBeVisible()
-  await expect(main.getByText(money('600,50 ₴'))).toBeVisible()
+  await expect(card.getByText('Частично оплачен', { exact: true })).toBeVisible()
+  await expect(card.getByText(money('600,50 ₴')).first()).toBeVisible()
   await pay('200,25')
-  await expect(main.getByText(money('400,25 ₴'))).toBeVisible()
+  await expect(card.getByText(money('400,25 ₴')).first()).toBeVisible()
   await expectNoSidewaysScroll(page)
   await pay('400.25')
-  await expect(main.getByText('Оплачено полностью')).toBeVisible()
-  await expect(main.getByText('3 платежа')).toBeVisible()
-  await expect(main.getByRole('button', { name: 'Внести оплату' })).toHaveCount(0)
+  await expect(card.getByText('Оплачено полностью')).toBeVisible()
+  await expect(card.getByText('3 платежа')).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Внести оплату' })).toHaveCount(0)
 })
 
 test('a double tap records one payment, a similar one asks first', async ({ page }) => {
@@ -73,10 +84,7 @@ test('overdue days and a payment straight from the debts screen', async ({ page 
   await signIn(page, 'manager')
   const invoice = await prepareInvoice(page, { amount: '700.00', due: -5 })
   await page.goto('/debts')
-  const row = page
-    .getByRole('main')
-    .getByRole('listitem')
-    .filter({ hasText: `№ ${invoice.number}` })
+  const row = line(page, `№ ${invoice.number}`)
   await expect(row.getByText('Просрочен на 5 дней').filter({ visible: true })).toBeVisible()
   await row.getByRole('button', { name: /Внести оплату/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Внести оплату' }).click()

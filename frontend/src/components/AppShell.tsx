@@ -1,192 +1,210 @@
-import { Button, Dropdown, Label } from '@heroui/react'
-import { ChevronsUpDown, LogOut, Plus, ReceiptText, UserPlus, Users, Wallet } from 'lucide-react'
+import {
+  LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ReceiptText,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { motion } from 'motion/react'
-import { useEffect } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { useLogout, useSession } from '@/api/queries'
-import type { User } from '@/api/types'
-import { ActionsProvider, useActions } from '@/features/actions'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { useAnalytics } from '@/api/queries'
+import { ActionsProvider } from '@/features/actions'
+import { PEEK_KINDS, useMediaQuery } from '@/lib/hooks'
+import { AccountMenu } from './AccountMenu'
 import { cx } from './bits'
+import { CreateMenu } from './CreateMenu'
 import { Logo } from './Logo'
+import { ContextMenuProvider } from './Menu'
+import { PeekHost } from './Peek'
 
 const NAV = [
-  { to: '/debts', label: 'Долги', icon: Wallet },
+  { to: '/overview', label: 'Обзор', icon: LayoutDashboard },
+  { to: '/debts', label: 'Задолженности', short: 'Долги', icon: Wallet },
   { to: '/invoices', label: 'Счета', icon: ReceiptText },
   { to: '/clients', label: 'Клиенты', icon: Users },
 ]
 
-const ROLE = { owner: 'Владелец', manager: 'Менеджер' }
+/** Each section keeps its filters while you are elsewhere; its own link resets them. */
+function useSectionLinks() {
+  const { pathname, search } = useLocation()
+  const [kept, setKept] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (!NAV.some(({ to }) => to === pathname)) return
+    const params = new URLSearchParams(search)
+    for (const kind of PEEK_KINDS) params.delete(kind)
+    setKept((previous) => ({ ...previous, [pathname]: params.size ? `?${params}` : '' }))
+  }, [pathname, search])
+  return (to: string) => (to === pathname ? to : `${to}${kept[to] ?? ''}`)
+}
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase()
+function useCollapsed() {
+  const isRoomy = useMediaQuery('(min-width: 1024px)')
+  const [preferred, setPreferred] = useState(() => localStorage.getItem('sidebar') === 'icons')
+  return {
+    isRoomy,
+    isCollapsed: !isRoomy || preferred,
+    toggle: () =>
+      setPreferred((previous) => {
+        localStorage.setItem('sidebar', previous ? 'full' : 'icons')
+        return !previous
+      }),
+  }
+}
 
-function NavItems({ layout }: { layout: 'bar' | 'side' }) {
-  const isBar = layout === 'bar'
-  return NAV.map(({ to, label, icon: Icon }) => (
+function Tip({ children }: { children: string }) {
+  return (
+    <span
+      aria-hidden
+      className="bg-foreground pointer-events-none absolute left-full z-30 ml-3 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+    >
+      {children}
+    </span>
+  )
+}
+
+function Sidebar({ linkTo }: { linkTo: (to: string) => string }) {
+  const { isCollapsed, isRoomy, toggle } = useCollapsed()
+  const overdue = useAnalytics({ months: 6, manager: null }).data?.debt.overdue_invoices
+  const Toggle = isCollapsed ? PanelLeftOpen : PanelLeftClose
+  const item = cx(
+    'group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors pointer-coarse:h-11',
+  )
+  return (
+    <aside
+      className={cx(
+        'border-border bg-surface sticky top-0 z-20 hidden h-dvh shrink-0 flex-col border-r px-3 pb-3 transition-[width] duration-200 md:flex',
+        isCollapsed ? 'w-16' : 'w-56',
+      )}
+    >
+      <Link
+        to="/overview"
+        aria-label="LedgerLite, на главную"
+        className="flex h-16 shrink-0 items-center rounded-lg px-1"
+      >
+        <Logo isMark={isCollapsed} />
+      </Link>
+      <nav aria-label="Разделы" className="grid gap-0.5">
+        {NAV.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={linkTo(to)}
+            aria-label={label}
+            className={({ isActive }) =>
+              cx(
+                item,
+                isActive
+                  ? 'text-accent-soft-foreground'
+                  : 'text-neutral-tone hover:bg-surface-secondary hover:text-foreground',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                {isActive ? (
+                  <motion.span
+                    layoutId="nav-side"
+                    className="bg-accent-soft absolute inset-0 rounded-lg"
+                    transition={{ type: 'spring', bounce: 0.1, duration: 0.35 }}
+                  />
+                ) : null}
+                <Icon className="relative size-4.5 shrink-0" strokeWidth={1.9} aria-hidden />
+                {isCollapsed ? (
+                  <Tip>{label}</Tip>
+                ) : (
+                  <span className="relative min-w-0 flex-1 truncate">{label}</span>
+                )}
+                {to === '/debts' && overdue ? (
+                  isCollapsed ? (
+                    <span className="border-surface absolute top-1.5 right-1.5 size-2 rounded-full border bg-[var(--aging-3)]" />
+                  ) : (
+                    <span
+                      title="Просроченных счетов"
+                      className="bg-danger-tone-soft text-danger-tone relative rounded-md px-1.5 text-xs leading-5 tabular-nums"
+                    >
+                      {overdue}
+                    </span>
+                  )
+                ) : null}
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="mt-auto grid gap-1.5">
+        {isRoomy ? (
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={isCollapsed ? 'Развернуть панель' : 'Свернуть панель'}
+            className={cx(item, 'text-muted hover:bg-surface-secondary hover:text-foreground cursor-pointer')}
+          >
+            <Toggle className="size-4.5 shrink-0" strokeWidth={1.9} aria-hidden />
+            {isCollapsed ? <Tip>Развернуть панель</Tip> : 'Свернуть'}
+          </button>
+        ) : null}
+        <div className="border-separator border-t pt-2">
+          <AccountMenu isCompact={isCollapsed} />
+        </div>
+      </div>
+    </aside>
+  )
+}
+
+function BottomBar({ linkTo }: { linkTo: (to: string) => string }) {
+  const items = NAV.map(({ to, label, short, icon: Icon }) => (
     <NavLink
       key={to}
-      to={to}
+      to={linkTo(to)}
       className={({ isActive }) =>
         cx(
-          'relative flex items-center font-medium transition-colors',
-          isBar
-            ? 'h-13 flex-1 flex-col justify-center gap-0.5 rounded-full text-xs'
-            : 'h-11 gap-3 rounded-xl px-3 text-[0.9375rem]',
-          isActive ? 'text-accent' : 'text-muted hover:text-foreground',
+          'flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium transition-colors',
+          isActive ? 'text-accent' : 'text-muted',
         )
       }
     >
-      {({ isActive }) => (
-        <>
-          {isActive ? (
-            <motion.span
-              layoutId={`nav-${layout}`}
-              className={cx(
-                'absolute inset-0',
-                isBar ? 'bg-success-tone-soft rounded-full' : 'bg-surface shadow-surface rounded-xl',
-              )}
-              transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
-            />
-          ) : null}
-          <Icon className="relative size-5" strokeWidth={1.9} aria-hidden />
-          <span className="relative">{label}</span>
-        </>
-      )}
+      <Icon className="size-5" strokeWidth={1.9} aria-hidden />
+      {short ?? label}
     </NavLink>
   ))
-}
-
-function CreateMenu({ compact }: { compact?: boolean }) {
-  const { createInvoice, createClient } = useActions()
   return (
-    <Dropdown>
-      {compact ? (
-        <Button isIconOnly aria-label="Создать" className="size-14 rounded-full shadow-lg">
-          <Plus className="size-6" />
-        </Button>
-      ) : (
-        <Button fullWidth size="lg">
-          <Plus className="size-5" />
-          Создать
-        </Button>
-      )}
-      <Dropdown.Popover placement={compact ? 'top end' : 'bottom start'}>
-        <Dropdown.Menu
-          aria-label="Создать"
-          onAction={(key) => (key === 'invoice' ? createInvoice() : createClient())}
-        >
-          <Dropdown.Item id="invoice" textValue="Новый счёт">
-            <ReceiptText className="size-4" />
-            <Label>Новый счёт</Label>
-          </Dropdown.Item>
-          <Dropdown.Item id="client" textValue="Новый клиент">
-            <UserPlus className="size-4" />
-            <Label>Новый клиент</Label>
-          </Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
-  )
-}
-
-function AccountMenu({ user, compact }: { user: User; compact?: boolean }) {
-  const logout = useLogout()
-  const badge = (
-    <span className="bg-success-tone-soft text-accent grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold">
-      {initials(user.name)}
-    </span>
-  )
-  return (
-    <Dropdown>
-      {compact ? (
-        <Button isIconOnly variant="ghost" aria-label={`Профиль: ${user.name}`}>
-          {badge}
-        </Button>
-      ) : (
-        <Button variant="ghost" className="h-auto w-full justify-start gap-3 rounded-xl px-2 py-2">
-          {badge}
-          <span className="min-w-0 flex-1 text-left">
-            <span className="block truncate text-sm font-medium">{user.name}</span>
-            <span className="text-muted block text-xs font-normal">{ROLE[user.role]}</span>
-          </span>
-          <ChevronsUpDown className="text-muted size-4" />
-        </Button>
-      )}
-      <Dropdown.Popover placement={compact ? 'bottom end' : 'top start'}>
-        {compact ? (
-          <div className="border-separator border-b px-4 py-3">
-            <p className="text-sm font-medium">{user.name}</p>
-            <p className="text-muted text-xs">{ROLE[user.role]}</p>
-          </div>
-        ) : null}
-        <Dropdown.Menu aria-label="Профиль" onAction={() => logout.mutate()}>
-          <Dropdown.Item id="logout" textValue="Выйти">
-            <LogOut className="size-4" />
-            <Label>Выйти</Label>
-          </Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
+    <div className="border-border bg-surface fixed inset-x-0 bottom-0 z-20 border-t px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Разделы" className="flex items-center">
+        {items.slice(0, 2)}
+        <div className="flex flex-1 justify-center">
+          <CreateMenu inBar />
+        </div>
+        {items.slice(2)}
+      </nav>
+    </div>
   )
 }
 
 export function AppShell() {
   const { pathname } = useLocation()
-  const user = useSession().data!.user!
-
-  useEffect(() => {
-    // Braces matter: newer browsers return a promise here, which is not a cleanup function.
-    window.scrollTo(0, 0)
-  }, [pathname])
+  const linkTo = useSectionLinks()
+  const isPhone = !useMediaQuery('(min-width: 768px)')
 
   return (
-    <ActionsProvider>
-      <div className="mx-auto max-w-6xl md:grid md:grid-cols-[14rem_minmax(0,1fr)] md:gap-10 md:px-6">
-        <aside className="sticky top-0 hidden h-dvh flex-col py-7 md:flex">
-          <Link to="/debts" className="mb-7 rounded-lg px-2">
-            <Logo className="text-lg" />
-          </Link>
-          <CreateMenu />
-          <nav aria-label="Разделы" className="mt-5 grid gap-1">
-            <NavItems layout="side" />
-          </nav>
-          <div className="mt-auto">
-            <AccountMenu user={user} />
-          </div>
-        </aside>
-
-        <div className="min-w-0">
-          <div className="flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden">
-            <Link to="/debts" className="rounded-lg">
-              <Logo />
-            </Link>
-            <AccountMenu user={user} compact />
-          </div>
+    <ContextMenuProvider>
+      <ActionsProvider>
+        <div className="flex min-h-dvh">
+          <Sidebar linkTo={linkTo} />
           <motion.main
             key={pathname}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="px-4 pt-3 pb-32 md:px-0 md:pt-8 md:pb-16"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="mx-auto w-full max-w-[100rem] min-w-0 flex-1 px-4 pt-[env(safe-area-inset-top)] pb-24 md:px-6 md:pb-8"
           >
             <Outlet />
           </motion.main>
         </div>
-      </div>
-
-      <div className="from-background via-background/85 pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 bg-linear-to-t to-transparent px-4 pt-8 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:pointer-events-auto md:hidden">
-        <nav
-          aria-label="Разделы"
-          className="bg-surface flex flex-1 rounded-full p-1 shadow-[0_6px_24px_rgb(22_33_30/0.14),0_0_0_1px_rgb(22_33_30/0.05)]"
-        >
-          <NavItems layout="bar" />
-        </nav>
-        <CreateMenu compact />
-      </div>
-    </ActionsProvider>
+        {isPhone ? <BottomBar linkTo={linkTo} /> : null}
+        <PeekHost />
+        {/* A section reopens where it was left; filters and panels do not move it. */}
+        <ScrollRestoration getKey={(location) => location.pathname} />
+      </ActionsProvider>
+    </ContextMenuProvider>
   )
 }

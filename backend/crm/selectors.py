@@ -3,7 +3,18 @@ access-scoped queryset, so no figure can include someone else's money."""
 
 import re
 
-from django.db.models import Count, DecimalField, F, Func, Prefetch, Q, Sum, Value
+from django.db.models import (
+    Case,
+    Count,
+    DecimalField,
+    F,
+    Func,
+    Prefetch,
+    Q,
+    Sum,
+    Value,
+    When,
+)
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -31,7 +42,10 @@ def _sum(expression, condition=None):
 # --- Clients ---------------------------------------------------------------
 
 
-def client_list(user, *, search="", manager=None):
+CLIENT_ORDERING = ("name", "outstanding", "overdue", "invoices_count")
+
+
+def client_list(user, *, search="", manager=None, ordering=""):
     today = timezone.localdate()
     is_open = Q(invoices__status__in=OPEN_STATUSES)
     debt = F("invoices__amount") - F("invoices__paid_amount")
@@ -58,7 +72,7 @@ def client_list(user, *, search="", manager=None):
             queryset = queryset.alias(phone_digits=PHONE_DIGITS)
             matches |= Q(phone_digits__contains=digits)
         queryset = queryset.filter(matches)
-    return queryset.order_by("name", "id")
+    return queryset.order_by(ordering or "name", "name", "id")
 
 
 PHONE_DIGITS = Func(
@@ -77,7 +91,16 @@ def _phone_digits(search):
 # --- Invoices --------------------------------------------------------------
 
 
-def invoice_list(user, *, search="", manager=None, client=None, state=""):
+INVOICE_ORDERING = {
+    "issued_on": "issued_on",
+    "due_on": "due_on",
+    "amount": "amount",
+    "balance": "open_balance",
+    "client": "client__name",
+}
+
+
+def invoice_list(user, *, search="", manager=None, client=None, state="", ordering=""):
     queryset = invoices_for(user).select_related("client__manager")
     if manager:
         queryset = queryset.filter(client__manager_id=manager)
@@ -95,6 +118,16 @@ def invoice_list(user, *, search="", manager=None, client=None, state=""):
         queryset = queryset.filter(status__in=OPEN_STATUSES, due_on__lt=timezone.localdate())
     elif state in InvoiceStatus.values:
         queryset = queryset.filter(status=state)
+    field = ordering.lstrip("-")
+    if field == "balance":
+        # A closed invoice owes nothing, whatever its amounts say.
+        is_open = When(status__in=OPEN_STATUSES, then=F("amount") - F("paid_amount"))
+        queryset = queryset.alias(
+            open_balance=Case(is_open, default=Value(ZERO), output_field=MONEY)
+        )
+    if field:
+        sign = "-" if ordering.startswith("-") else ""
+        return queryset.order_by(sign + INVOICE_ORDERING[field], "-issued_on", "-id")
     return queryset.order_by("-issued_on", "-id")
 
 

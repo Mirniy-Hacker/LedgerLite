@@ -6,10 +6,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.serializers import ManagerSerializer
-from crm import selectors, services
+from crm import analytics, selectors, services
 from crm.models import InvoiceStatus
 from crm.pagination import PageNumberPagination
 from crm.serializers import (
+    AnalyticsOutput,
     ClientInput,
     ClientOutput,
     CommentInput,
@@ -29,7 +30,17 @@ class ListFilters(serializers.Serializer):
     manager = serializers.IntegerField(required=False, allow_null=True, default=None)
 
 
+def ordering_field(names):
+    choices = ["", *names, *(f"-{name}" for name in names)]
+    return serializers.ChoiceField(choices=choices, required=False, default="")
+
+
+class ClientFilters(ListFilters):
+    ordering = ordering_field(selectors.CLIENT_ORDERING)
+
+
 class InvoiceFilters(ListFilters):
+    ordering = ordering_field(selectors.INVOICE_ORDERING)
     client = serializers.IntegerField(required=False, allow_null=True, default=None)
     state = serializers.ChoiceField(
         choices=["", "open", "overdue", *InvoiceStatus.values], required=False, default=""
@@ -38,6 +49,11 @@ class InvoiceFilters(ListFilters):
 
 class DebtFilters(serializers.Serializer):
     manager = serializers.IntegerField(required=False, allow_null=True, default=None)
+
+
+class AnalyticsFilters(DebtFilters):
+    client = serializers.IntegerField(required=False, allow_null=True, default=None)
+    months = serializers.ChoiceField(choices=[3, 6, 12], required=False, default=6)
 
 
 def parse(serializer_class, data, **kwargs):
@@ -69,7 +85,7 @@ class ManagersView(APIView):
 
 class ClientsView(APIView):
     def get(self, request):
-        filters = parse(ListFilters, request.query_params)
+        filters = parse(ClientFilters, request.query_params)
         return paginated(
             request, self, selectors.client_list(request.user, **filters), ClientOutput
         )
@@ -142,3 +158,9 @@ class DebtsView(APIView):
     def get(self, request):
         filters = parse(DebtFilters, request.query_params)
         return Response(DebtsOutput(selectors.debts_report(request.user, **filters)).data)
+
+
+class AnalyticsView(APIView):
+    def get(self, request):
+        filters = parse(AnalyticsFilters, request.query_params)
+        return Response(AnalyticsOutput(analytics.report(request.user, **filters)).data)

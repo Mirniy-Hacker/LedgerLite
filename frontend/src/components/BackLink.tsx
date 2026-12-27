@@ -8,7 +8,7 @@ export function BackLink({ fallback, children }: { fallback: string; children: s
     <button
       type="button"
       onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(fallback))}
-      className="text-muted hover:text-foreground -ml-1 mb-1 inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-sm font-medium transition-colors"
+      className="text-muted hover:text-foreground -ml-1 inline-flex h-12 md:h-14 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-sm font-medium transition-colors"
     >
       <ArrowLeft className="size-4" aria-hidden />
       {children}

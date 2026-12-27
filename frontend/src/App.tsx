@@ -12,13 +12,15 @@ import { InvoicesPage } from '@/pages/InvoicesPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { CrashPage } from '@/pages/CrashPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { OverviewPage } from '@/pages/OverviewPage'
 
 const router = createBrowserRouter([
   {
     element: <AppShell />,
     errorElement: <CrashPage />,
     children: [
-      { path: '/', element: <Navigate to="/debts" replace /> },
+      { path: '/', element: <Navigate to="/overview" replace /> },
+      { path: '/overview', element: <OverviewPage /> },
       { path: '/debts', element: <DebtsPage /> },
       { path: '/invoices', element: <InvoicesPage /> },
       { path: '/invoices/:id', element: <InvoicePage /> },

@@ -24,6 +24,18 @@ export function formatMoney(value: string, { cents = 'auto' as 'auto' | 'always'
   return formatter.format(value as Intl.StringNumericLiteral)
 }
 
+const fraction = /^(.*?)(,\d{2})?(\u00a0\D+)$/
+
+/** Kopecks always shown, split off so that tables can align them and tone them down. */
+export function moneyParts(value: string): [whole: string, rest: string] {
+  const text = formatMoney(value, { cents: 'always' })
+  const match = fraction.exec(text)
+  return match ? [match[1], `${match[2] ?? ''}${match[3]}`] : [text, '']
+}
+
+const compact = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 })
+export const formatCompact = (value: number) => compact.format(value)
+
 export function toMinor(value: string): bigint {
   const [whole, fraction = ''] = value.split('.')
   return BigInt(whole || '0') * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2))

@@ -13,4 +13,5 @@ urlpatterns = [
     path("invoices/<int:pk>/payments", views.InvoicePaymentsView.as_view()),
     path("payments/<int:pk>/void", views.VoidPaymentView.as_view()),
     path("debts", views.DebtsView.as_view()),
+    path("analytics", views.AnalyticsView.as_view()),
 ]

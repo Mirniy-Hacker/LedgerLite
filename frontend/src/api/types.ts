@@ -114,7 +114,7 @@ export interface DebtsReport {
     clients_count: number
     overdue_clients_count: number
     invoices_count: number
-    aging: { code: AgingCode; amount: string; invoices: number }[]
+    aging: Aging
   }
   clients: DebtRow[]
 }
@@ -124,4 +124,56 @@ export interface Page<T> {
   next: string | null
   previous: string | null
   results: T[]
+}
+
+export interface PeriodTotal {
+  amount: string
+  count: number
+}
+
+export interface TeamRow {
+  manager: Manager
+  clients: number
+  issued: string
+  received: string
+  outstanding: string
+  overdue: string
+}
+
+export interface RecentPayment {
+  id: number
+  amount: string
+  paid_on: string
+  method: PaymentMethod
+  invoice: number
+  number: string
+  client: string
+}
+
+export interface MonthTotals {
+  month: string
+  issued: string
+  received: string
+}
+
+export type Aging = { code: AgingCode; amount: string; invoices: number }[]
+
+export interface Analytics {
+  since: string
+  until: string
+  issued: PeriodTotal
+  received: PeriodTotal
+  debt: {
+    outstanding: string
+    invoices: number
+    clients: number
+    overdue: string
+    overdue_invoices: number
+    overdue_clients: number
+  }
+  months: MonthTotals[]
+  aging: Aging
+  /** Only the owner compares managers; null for everyone else. */
+  managers: TeamRow[] | null
+  recent_payments: RecentPayment[]
 }

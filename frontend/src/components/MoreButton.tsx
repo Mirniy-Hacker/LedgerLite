@@ -7,9 +7,9 @@ export function MoreButton({
 }) {
   if (!query.hasNextPage) return null
   return (
-    <div className="mt-4 flex justify-center">
+    <div className="my-3 flex justify-center">
       <Button
-        variant="secondary"
+        variant="outline"
         isPending={query.isFetchingNextPage}
         onPress={() => query.fetchNextPage()}
       >

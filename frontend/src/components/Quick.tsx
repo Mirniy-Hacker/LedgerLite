@@ -16,9 +16,9 @@ export function QuickPick({
           aria-pressed={option.isActive}
           onClick={option.onPick}
           className={cx(
-            'h-9 cursor-pointer rounded-full border px-3.5 text-sm font-medium transition-colors pointer-coarse:h-11',
+            'h-9 cursor-pointer rounded-lg border px-3 text-sm font-medium transition-colors pointer-coarse:h-11',
             option.isActive
-              ? 'border-accent bg-success-tone-soft text-accent'
+              ? 'border-accent bg-accent-soft text-accent'
               : 'border-border text-neutral-tone hover:bg-surface-secondary',
           )}
         >

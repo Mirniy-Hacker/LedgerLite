@@ -1,6 +1,6 @@
 /** Bad connections, small screens and two people at once. Changes data, like flows. */
 import { expect, test } from '@playwright/test'
-import { api, expectNoSidewaysScroll, prepareInvoice, signIn } from './helpers'
+import { api, expectNoSidewaysScroll, panel, prepareInvoice, signIn } from './helpers'
 
 test('a payment entered offline fails visibly and is never sent later', async ({ page }) => {
   await signIn(page, 'manager')
@@ -61,15 +61,17 @@ test('Back closes an open form and stays on the page', async ({ page }) => {
   await prepareInvoice(page, { amount: '100.00', due: 10 })
   await page.goto('/invoices')
   await page.getByRole('main').getByRole('link').first().click()
-  await expect(page.getByRole('button', { name: 'Назад' })).toBeVisible()
+  await expect(panel(page).getByRole('heading').first()).toBeVisible()
   const url = page.url()
-  await page.getByRole('button', { name: 'Действия со счётом' }).click()
+  await panel(page).getByRole('button', { name: 'Действия со счётом', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Изменить счёт' }).click()
   await expect(page.getByLabel('За что счёт')).toBeVisible()
   await page.goBack()
   await expect(page.getByLabel('За что счёт')).toBeHidden()
   expect(page.url()).toBe(url)
+  await expect(panel(page)).toBeVisible()
   await page.goBack()
+  await expect(panel(page)).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Счета', level: 1 })).toBeVisible()
 })
 
@@ -90,7 +92,9 @@ test('the owner can change their mind about the client; errors are scrolled into
     await page.getByRole('button', { name: /Клиент/ }).last().click()
     await page.getByPlaceholder('Название, телефон или почта').fill(client.name)
     await page.getByRole('option', { name: client.name }).click()
-    await expect(page.getByRole('button', { name: new RegExp(client.manager.name) })).toBeVisible()
+    await expect(
+      panel(page).getByRole('button', { name: new RegExp(client.manager.name) }),
+    ).toBeVisible()
   }
 })
 
@@ -98,7 +102,7 @@ for (const width of [320, 768, 900]) {
   test(`every screen fits ${width}px`, async ({ page }) => {
     await signIn(page, 'owner')
     await page.setViewportSize({ width, height: 800 })
-    for (const path of ['/debts', '/invoices', '/invoices/1', '/clients', '/clients/1']) {
+    for (const path of ['/overview', '/debts', '/invoices', '/invoices/1', '/clients', '/clients/1']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expectNoSidewaysScroll(page)

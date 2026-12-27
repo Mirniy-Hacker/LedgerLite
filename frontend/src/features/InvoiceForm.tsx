@@ -1,7 +1,7 @@
 import { Checkbox, toast } from '@heroui/react'
 import { useState } from 'react'
 import { useManagers, useSaveInvoice, useSession } from '@/api/queries'
-import type { Client, InvoiceDetail } from '@/api/types'
+import type { Client, Invoice } from '@/api/types'
 import { Choice, Field, FormError, SubmitButton, useFormErrors } from '@/components/fields'
 import { QuickPick } from '@/components/Quick'
 import { addDays, todayIso } from '@/lib/dates'
@@ -18,9 +18,9 @@ export function InvoiceForm({
   client: presetClient,
   onDone,
 }: {
-  invoice?: InvoiceDetail
+  invoice?: Invoice
   client?: Client
-  onDone: (saved: InvoiceDetail) => void
+  onDone: (saved: Invoice) => void
 }) {
   const isOwner = useSession().data?.user?.role === 'owner'
   const managers = useManagers(isOwner && !invoice)

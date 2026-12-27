@@ -9,7 +9,7 @@ for (const role of ['manager', 'owner'] satisfies Role[]) {
     await page.getByLabel('Логин').fill(role)
     await page.getByLabel('Пароль').fill(password(role))
     await page.getByRole('button', { name: 'Войти' }).click()
-    await expect(page.getByRole('heading', { name: 'Задолженности' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Обзор' })).toBeVisible()
     await page.context().storageState({ path: authFile(role) })
   })
 }

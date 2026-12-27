@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-query'
 import { ApiError, request } from './http'
 import type {
+  Analytics,
   Client,
   DebtsReport,
   Invoice,
@@ -107,6 +108,17 @@ export function useDebts(manager: number | null) {
   })
 }
 
+export type Period = 3 | 6 | 12
+
+export function useAnalytics(filters: { months: Period; manager?: number | null; client?: number }) {
+  return useQuery({
+    queryKey: ['analytics', filters],
+    queryFn: ({ signal }) =>
+      request<Analytics>('GET', '/analytics', { query: { ...filters }, signal }),
+    placeholderData: filters.client ? undefined : keepPreviousData,
+  })
+}
+
 function usePages<T>(path: string, filters: Record<string, string | number | null | undefined>) {
   return useInfiniteQuery({
     queryKey: [path.slice(1), 'list', filters],
@@ -118,7 +130,11 @@ function usePages<T>(path: string, filters: Record<string, string | number | nul
   })
 }
 
-export function useClients(filters: { search?: string; manager?: number | null }) {
+export function useClients(filters: {
+  search?: string
+  manager?: number | null
+  ordering?: string
+}) {
   return usePages<Client>('/clients', filters)
 }
 
@@ -127,6 +143,8 @@ export function useInvoices(filters: {
   manager?: number | null
   client?: number
   state?: InvoiceState
+  ordering?: string
+  page_size?: number
 }) {
   return usePages<Invoice>('/invoices', filters)
 }
@@ -153,7 +171,7 @@ function useWrite<TInput, TResult>(mutationFn: (input: TInput) => Promise<TResul
   return useMutation({
     mutationFn,
     onSettled: () => {
-      for (const key of ['debts', 'clients', 'invoices']) {
+      for (const key of ['debts', 'clients', 'invoices', 'analytics']) {
         void client.invalidateQueries({ queryKey: [key] })
       }
     },
@@ -217,14 +235,14 @@ export function useVoidPayment() {
   )
 }
 
-export function useSetStatus(invoiceId: number) {
-  return useWrite((body: { status: InvoiceStatus; comment?: string }) =>
-    request<InvoiceDetail>('POST', `/invoices/${invoiceId}/status`, { body }),
+export function useSetStatus() {
+  return useWrite(({ id, ...body }: { id: number; status: InvoiceStatus; comment?: string }) =>
+    request<InvoiceDetail>('POST', `/invoices/${id}/status`, { body }),
   )
 }
 
-export function useCancelRefund(invoiceId: number) {
-  return useWrite((body: { comment?: string }) =>
-    request<InvoiceDetail>('POST', `/invoices/${invoiceId}/cancel-refund`, { body }),
+export function useCancelRefund() {
+  return useWrite((id: number) =>
+    request<InvoiceDetail>('POST', `/invoices/${id}/cancel-refund`, { body: {} }),
   )
 }

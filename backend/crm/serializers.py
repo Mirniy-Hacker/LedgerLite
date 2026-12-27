@@ -215,3 +215,61 @@ class DebtSummaryOutput(serializers.Serializer):
 class DebtsOutput(serializers.Serializer):
     summary = DebtSummaryOutput()
     clients = DebtRowOutput(many=True)
+
+
+# --- Analytics -------------------------------------------------------------
+
+
+def total_field():
+    return serializers.DecimalField(max_digits=14, decimal_places=2)
+
+
+class PeriodTotalOutput(serializers.Serializer):
+    amount = total_field()
+    count = serializers.IntegerField()
+
+
+class DebtTotalsOutput(serializers.Serializer):
+    outstanding = total_field()
+    invoices = serializers.IntegerField()
+    clients = serializers.IntegerField()
+    overdue = total_field()
+    overdue_invoices = serializers.IntegerField()
+    overdue_clients = serializers.IntegerField()
+
+
+class MonthOutput(serializers.Serializer):
+    month = serializers.DateField()
+    issued = total_field()
+    received = total_field()
+
+
+class TeamRowOutput(serializers.Serializer):
+    manager = ManagerSerializer()
+    clients = serializers.IntegerField()
+    issued = total_field()
+    received = total_field()
+    outstanding = total_field()
+    overdue = total_field()
+
+
+class RecentPaymentOutput(serializers.ModelSerializer):
+    invoice = serializers.IntegerField(source="invoice_id")
+    number = serializers.CharField(source="invoice.number")
+    client = serializers.CharField(source="invoice.client.name")
+
+    class Meta:
+        model = Payment
+        fields = ("id", "amount", "paid_on", "method", "invoice", "number", "client")
+
+
+class AnalyticsOutput(serializers.Serializer):
+    since = serializers.DateField()
+    until = serializers.DateField()
+    issued = PeriodTotalOutput()
+    received = PeriodTotalOutput()
+    debt = DebtTotalsOutput()
+    months = MonthOutput(many=True)
+    aging = AgingOutput(many=True)
+    managers = TeamRowOutput(many=True, allow_null=True)
+    recent_payments = RecentPaymentOutput(many=True)

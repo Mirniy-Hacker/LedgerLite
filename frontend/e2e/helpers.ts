@@ -17,7 +17,7 @@ export async function signIn(page: Page, role: Role) {
   const { cookies } = JSON.parse(readFileSync(authFile(role), 'utf8'))
   await page.context().addCookies(cookies)
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Задолженности' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Обзор' })).toBeVisible()
 }
 
 /** Calls the API directly with the page's session, the way an attacker with a login would. */
@@ -45,6 +45,13 @@ export async function expectNoSidewaysScroll(page: Page) {
   const content = await page.evaluate(() => document.documentElement.scrollWidth)
   expect(content, `${page.url()} must fit ${width}px`).toBeLessThanOrEqual(width)
 }
+
+/** The panel with a client or an invoice opened over the current screen. */
+export const panel = (page: Page) => page.getByRole('dialog')
+
+/** A line of a list: a table row on wide screens, a list item on phones. */
+export const line = (page: Page, text: string) =>
+  page.getByRole('main').locator('tr:visible, li:visible').filter({ hasText: text })
 
 /** A client with one invoice, prepared through the API to keep UI tests focused. */
 export async function prepareInvoice(page: Page, options: { amount: string; due: number }) {

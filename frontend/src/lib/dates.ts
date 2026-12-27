@@ -50,3 +50,16 @@ export function dueLabel(dueOn: string, daysOverdue: number) {
   if (left === 1) return 'Срок завтра'
   return `До ${formatDate(dueOn)}`
 }
+
+const monthShort = new Intl.DateTimeFormat('ru-RU', { month: 'short' })
+const monthLong = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' })
+
+export const formatMonth = (iso: string) => monthShort.format(fromIso(iso)).replace('.', '')
+export const formatMonthLong = (iso: string) => monthLong.format(fromIso(iso)).replace(' г.', '')
+
+/** The second line under a due date. */
+export function dueHint(dueOn: string, daysOverdue: number) {
+  if (daysOverdue > 0) return `Просрочен на ${days(daysOverdue)}`
+  const left = Math.round((fromIso(dueOn).getTime() - fromIso(todayIso()).getTime()) / 86_400_000)
+  return left <= 0 ? 'Срок сегодня' : left === 1 ? 'Срок завтра' : `через ${days(left)}`
+}
