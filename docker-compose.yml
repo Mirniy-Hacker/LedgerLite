@@ -1,0 +1,35 @@
+# The production image on localhost, together with its database.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ledgerlite
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env first}
+      POSTGRES_DB: ledgerlite
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledgerlite"]
+      interval: 2s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?copy .env.example to .env first}
+      DATABASE_URL: postgres://ledgerlite:${POSTGRES_PASSWORD}@db:5432/ledgerlite
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      INSECURE_HTTP: "1"
+      DEMO_MODE: "1"
+      DEMO_MANAGER_PASSWORD: ${DEMO_MANAGER_PASSWORD:?set it in .env}
+      DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:?set it in .env}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+
+volumes:
+  db-data:
