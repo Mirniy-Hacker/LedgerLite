@@ -14,11 +14,11 @@ export function PayButton({ invoice }: { invoice: Invoice }) {
       variant="secondary"
       isIconOnly
       aria-label={`Внести оплату по счёту № ${invoice.number}`}
-      className="bg-success-tone-soft text-accent relative z-10 size-11 shrink-0 md:w-auto md:px-4"
+      className="bg-success-tone-soft text-accent relative z-10 size-11 shrink-0 lg:w-auto lg:px-4"
       onPress={() => pay(invoice)}
     >
       <HandCoins className="size-5" strokeWidth={1.8} />
-      <span className="hidden text-sm md:inline">Оплата</span>
+      <span className="hidden text-sm lg:inline">Оплата</span>
     </Button>
   )
 }
@@ -39,7 +39,7 @@ export function InvoiceRow({
   const primary = heading === 'client' ? invoice.client.name : invoice.title
   const secondary = heading === 'client' ? invoice.title : `№ ${invoice.number}`
   return (
-    <li className="hover:bg-surface-secondary relative grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 px-4 py-3.5 transition-colors md:grid-cols-[minmax(0,1fr)_10.5rem_8.5rem_6.75rem] md:gap-x-5 md:px-5">
+    <li className="hover:bg-surface-secondary relative grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 px-4 py-3.5 transition-colors lg:grid-cols-[minmax(0,1fr)_10.5rem_8.5rem_6.75rem] lg:gap-x-5 lg:px-5">
       <div className="min-w-0 self-start">
         <Link
           to={`/invoices/${invoice.id}`}
@@ -52,7 +52,7 @@ export function InvoiceRow({
           {showManager ? ` · ${invoice.manager.name}` : null}
         </p>
       </div>
-      <div className="self-start text-right md:col-start-3 md:row-start-1">
+      <div className="self-start text-right lg:col-start-3 lg:row-start-1">
         <Money value={open ? invoice.balance : invoice.amount} className="block font-semibold" />
         {invoice.status === 'partial' ? (
           <p className="text-muted mt-0.5 text-sm">
@@ -61,13 +61,13 @@ export function InvoiceRow({
         ) : null}
       </div>
       {open || !hideStatus ? (
-        <div className="col-span-2 row-start-2 mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm md:col-span-1 md:col-start-2 md:row-start-1 md:mt-0">
+        <div className="col-span-2 row-start-2 mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mt-0">
           {hideStatus ? null : <StatusChip status={invoice.status} />}
           {open ? <DueLabel invoice={invoice} /> : null}
         </div>
       ) : null}
       {open ? (
-        <div className="col-start-3 row-span-2 row-start-1 md:col-start-4 md:row-span-1 md:justify-self-end">
+        <div className="col-start-3 row-span-2 row-start-1 lg:col-start-4 lg:row-span-1 lg:justify-self-end">
           <PayButton invoice={invoice} />
         </div>
       ) : null}

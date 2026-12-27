@@ -67,6 +67,11 @@ export function ClientPicker({
               </ListBox.Item>
             )}
           </ListBox>
+          {clients.hasNextPage ? (
+            <p className="text-muted px-3 pt-2 pb-1 text-sm">
+              Показаны первые {items.length}. Уточните поиск.
+            </p>
+          ) : null}
         </Autocomplete.Filter>
       </Autocomplete.Popover>
     </Autocomplete>

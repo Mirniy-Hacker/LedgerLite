@@ -17,6 +17,7 @@ export function LoginPage() {
         <h1 className="mt-8 text-2xl font-semibold tracking-tight">Вход</h1>
         <p className="text-muted mt-1.5">Счета, оплаты и долги клиентов в одном месте.</p>
         <form
+          ref={errors.form}
           noValidate
           className="bg-surface shadow-surface mt-6 grid gap-4 rounded-2xl p-5"
           onSubmit={(event) => {

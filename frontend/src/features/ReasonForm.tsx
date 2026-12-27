@@ -19,6 +19,7 @@ export function ReasonForm({
   const errors = useFormErrors()
   return (
     <form
+      ref={errors.form}
       noValidate
       className="grid grid-cols-1 gap-4"
       onSubmit={(event) => {

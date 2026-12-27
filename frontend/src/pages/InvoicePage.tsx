@@ -1,21 +1,28 @@
 import { Button, Dropdown, Label, toast } from '@heroui/react'
-import {
-  Ban,
-  EllipsisVertical,
-  HandCoins,
-  Pencil,
-  RotateCcw,
-  Send,
-  Undo2,
-} from 'lucide-react'
+import { Ban, EllipsisVertical, HandCoins, Pencil, RotateCcw, Send, Undo2 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/http'
-import { useCancelRefund, useInvoice, useSession, useSetStatus, useVoidPayment } from '@/api/queries'
+import {
+  useCancelRefund,
+  useInvoice,
+  useSession,
+  useSetStatus,
+  useVoidPayment,
+} from '@/api/queries'
 import type { InvoiceDetail, InvoiceEvent, Payment } from '@/api/types'
 import { BackLink } from '@/components/BackLink'
-import { cx, DueLabel, EmptyNote, LoadError, Money, Panel, RowsSkeleton, StatusChip } from '@/components/bits'
+import {
+  cx,
+  DueLabel,
+  EmptyNote,
+  LoadError,
+  Money,
+  Panel,
+  RowsSkeleton,
+  StatusChip,
+} from '@/components/bits'
 import { FormSheet } from '@/components/FormSheet'
 import { useActions } from '@/features/actions'
 import { ReasonForm } from '@/features/ReasonForm'
@@ -40,7 +47,12 @@ function Summary({ invoice }: { invoice: InvoiceDetail }) {
   const share = percent(invoice.paid_amount, invoice.amount)
 
   const menu = [
-    !isRefunded && { id: 'edit', label: 'Изменить счёт', icon: Pencil, run: () => editInvoice(invoice) },
+    !isRefunded && {
+      id: 'edit',
+      label: 'Изменить счёт',
+      icon: Pencil,
+      run: () => editInvoice(invoice),
+    },
     invoice.status === 'awaiting' && {
       id: 'issued',
       label: 'Вернуть в «Выставлен»',
@@ -85,7 +97,12 @@ function Summary({ invoice }: { invoice: InvoiceDetail }) {
         </div>
         {menu.length ? (
           <Dropdown>
-            <Button isIconOnly variant="ghost" aria-label="Действия со счётом" className="-mt-1.5 -mr-2">
+            <Button
+              isIconOnly
+              variant="ghost"
+              aria-label="Действия со счётом"
+              className="-mt-1.5 -mr-2"
+            >
               <EllipsisVertical className="size-5" />
             </Button>
             <Dropdown.Popover placement="bottom end">
@@ -105,14 +122,18 @@ function Summary({ invoice }: { invoice: InvoiceDetail }) {
         ) : null}
       </div>
 
-      <div className="mt-6 md:flex md:items-end md:justify-between md:gap-8">
+      <div className="mt-6 lg:flex lg:items-end lg:justify-between lg:gap-8">
         <div className="min-w-0 flex-1">
           <p className="text-muted text-sm">
-            {isRefunded ? 'Возврат оформлен на' : isPaid ? 'Оплачено полностью' : 'Осталось получить'}
+            {isRefunded
+              ? 'Возврат оформлен на'
+              : isPaid
+                ? 'Оплачено полностью'
+                : 'Осталось получить'}
           </p>
           <Money
             value={isRefunded || isPaid ? invoice.paid_amount : invoice.balance}
-            className="mt-1 block text-[2.25rem] leading-none proportional-nums font-semibold tracking-tight"
+            className="mt-1 block text-[clamp(1.75rem,9vw,2.25rem)] leading-none proportional-nums font-semibold tracking-tight"
           />
           <div
             role="progressbar"
@@ -138,7 +159,7 @@ function Summary({ invoice }: { invoice: InvoiceDetail }) {
             </span>
           </p>
         </div>
-        <dl className="border-separator mt-5 grid grid-cols-2 gap-4 border-t pt-4 text-sm md:mt-0 md:w-64 md:shrink-0 md:border-t-0 md:pt-0">
+        <dl className="border-separator mt-5 grid grid-cols-2 gap-4 border-t pt-4 text-sm lg:mt-0 lg:w-64 lg:shrink-0 lg:border-t-0 lg:pt-0">
           <div>
             <dt className="text-muted">Выставлен</dt>
             <dd className="mt-0.5 font-medium">{formatDate(invoice.issued_on)}</dd>
@@ -240,7 +261,8 @@ function Payments({ invoice }: { invoice: InvoiceDetail }) {
                     className={cx('font-semibold', payment.voided_at && 'text-muted line-through')}
                   />
                   <p className="text-muted text-sm">
-                    {formatDate(payment.paid_on)} · {methodLabel(payment.method)} · {payment.created_by}
+                    {formatDate(payment.paid_on)} · {methodLabel(payment.method)} ·{' '}
+                    {payment.created_by}
                   </p>
                   {payment.note ? <p className="mt-0.5 text-sm">{payment.note}</p> : null}
                   {payment.voided_at ? (
@@ -325,7 +347,9 @@ function History({ events }: { events: InvoiceEvent[] }) {
                 />
                 <p className="text-sm font-medium">{EVENTS[event.kind]}</p>
                 {details ? <p className="text-sm">{details}</p> : null}
-                {event.comment ? <p className="text-neutral-tone text-sm">{event.comment}</p> : null}
+                {event.comment ? (
+                  <p className="text-neutral-tone text-sm">{event.comment}</p>
+                ) : null}
                 <p className="text-muted mt-0.5 text-[0.8125rem]">
                   {formatMoment(event.created_at)}, {event.actor}
                 </p>

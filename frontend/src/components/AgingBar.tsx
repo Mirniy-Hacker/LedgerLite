@@ -35,7 +35,7 @@ export function AgingBar({
       <div
         role="group"
         aria-label="Показать счета по сроку просрочки"
-        className="mt-3 -ml-2 grid grid-cols-2 gap-1 lg:grid-cols-4"
+        className="mt-3 -ml-2 grid grid-cols-1 gap-1 min-[360px]:grid-cols-2 xl:grid-cols-4"
       >
         {summary.aging.map(({ code, amount, invoices }) => (
           <button

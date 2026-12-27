@@ -6,9 +6,11 @@ import { Choice, Field, FormError, SubmitButton, useFormErrors } from '@/compone
 import { QuickPick } from '@/components/Quick'
 import { addDays, todayIso } from '@/lib/dates'
 import { formatMoney, parseAmount, toInput, toMinor } from '@/lib/money'
+import { uuid } from '@/lib/uuid'
 import { ClientPicker } from './ClientPicker'
 
 const TERMS = [7, 14, 30]
+const BY_CLIENT = 0
 const FIELDS = ['client', 'manager', 'title', 'amount', 'issued_on', 'due_on']
 
 export function InvoiceForm({
@@ -23,7 +25,9 @@ export function InvoiceForm({
   const isOwner = useSession().data?.user?.role === 'owner'
   const managers = useManagers(isOwner && !invoice)
   const [client, setClient] = useState<Client | null>(presetClient ?? null)
-  const [manager, setManager] = useState<number | null>(presetClient?.manager.id ?? null)
+  // Set only by an explicit choice; otherwise the manager simply follows the client.
+  const [manager, setManager] = useState<number | null>(null)
+  const [key] = useState(uuid)
   const [title, setTitle] = useState(invoice?.title ?? '')
   const [amount, setAmount] = useState(invoice ? toInput(invoice.amount) : '')
   const [issuedOn, setIssuedOn] = useState(invoice?.issued_on ?? todayIso())
@@ -54,10 +58,23 @@ export function InvoiceForm({
     })
     if (invalid || !parsed || save.isPending) return
     const common = { title: title.trim(), amount: parsed, issued_on: issuedOn, due_on: dueOn }
+    // Only what was changed here, so a colleague's simultaneous edit survives.
+    const changes = Object.fromEntries(
+      Object.entries(common).filter(
+        ([name, value]) => value !== invoice?.[name as keyof typeof common],
+      ),
+    )
+    if (invoice && !Object.keys(changes).length) return onDone(invoice)
     save.mutate(
       invoice
-        ? common
-        : { ...common, client: client!.id, sent, ...(isOwner && manager && { manager }) },
+        ? changes
+        : {
+            ...common,
+            client: client!.id,
+            sent,
+            idempotency_key: key,
+            ...(isOwner && manager && { manager }),
+          },
       {
         onSuccess: (saved) => {
           toast.success(invoice ? 'Счёт обновлён' : `Счёт № ${saved.number} создан`)
@@ -70,6 +87,7 @@ export function InvoiceForm({
 
   return (
     <form
+      ref={errors.form}
       noValidate
       className="grid grid-cols-1 gap-4"
       onSubmit={(event) => {
@@ -82,16 +100,18 @@ export function InvoiceForm({
           {isOwner ? (
             <Choice
               label="Ответственный менеджер"
-              value={manager}
+              value={manager ?? client?.manager.id ?? BY_CLIENT}
               onChange={(value) => {
-                edit('manager', setManager)(value)
+                edit('manager', setManager)(value || null)
                 // Clients belong to one manager; keep the pair consistent.
-                if (client && client.manager.id !== value) setClient(null)
+                if (value && client && client.manager.id !== value) setClient(null)
               }}
-              options={(managers.data ?? [])
-                .filter((item) => item.is_active || item.id === manager)
-                .map((item) => ({ id: item.id, label: item.name }))}
-              placeholder="Подставится по клиенту"
+              options={[
+                { id: BY_CLIENT, label: 'Любой, определится по клиенту' },
+                ...(managers.data ?? [])
+                  .filter((item) => item.is_active || item.id === client?.manager.id)
+                  .map((item) => ({ id: item.id, label: item.name })),
+              ]}
               error={errors.fields.manager}
             />
           ) : null}
@@ -99,10 +119,7 @@ export function InvoiceForm({
             value={client}
             manager={manager}
             error={errors.fields.client}
-            onChange={(next) => {
-              edit('client', setClient)(next)
-              if (next) setManager(next.manager.id)
-            }}
+            onChange={edit('client', setClient)}
           />
         </>
       )}

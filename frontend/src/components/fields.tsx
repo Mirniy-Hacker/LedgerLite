@@ -1,6 +1,6 @@
 import { Button, FieldError, Input, Label, ListBox, Select, Spinner, TextArea, TextField } from '@heroui/react'
 import { CircleAlert } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { ApiError } from '@/api/http'
 
 interface FieldProps {
@@ -138,13 +138,27 @@ export function SubmitButton({ isPending, children }: { isPending: boolean; chil
 export function useFormErrors() {
   const [fields, setFields] = useState<Record<string, string>>({})
   const [general, setGeneral] = useState('')
+  const form = useRef<HTMLFormElement>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  // On a small screen the wrong field may be scrolled away: bring it back.
+  useEffect(() => {
+    const target = form.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"], [data-invalid="true"] button, [role="alert"]',
+    )
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'center' })
+  }, [attempt])
+
   return {
+    form,
     fields,
     general,
     set(next: Record<string, string | undefined | false>) {
       const found = Object.entries(next).filter((entry): entry is [string, string] => !!entry[1])
       setFields(Object.fromEntries(found))
       setGeneral('')
+      if (found.length) setAttempt((count) => count + 1)
       return found.length > 0
     },
     clear(field: string) {
@@ -153,6 +167,7 @@ export function useFormErrors() {
     },
     /** `shown` lists the fields this form renders; anything else goes on top. */
     fromServer(error: unknown, shown: string[]) {
+      setAttempt((count) => count + 1)
       if (!(error instanceof ApiError)) {
         setGeneral('Что-то пошло не так. Повторите попытку.')
         return

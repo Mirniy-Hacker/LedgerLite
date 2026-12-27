@@ -41,8 +41,12 @@ export function ClientForm({
       manager: isOwner && !manager && 'Выберите ответственного',
     })
     if (invalid || save.isPending) return
+    // Only what was changed here, so a colleague's simultaneous edit survives.
+    const changes = Object.fromEntries(
+      Object.entries(form).filter(([name, value]) => value !== client?.[name as keyof typeof form]),
+    )
     save.mutate(
-      { ...form, ...(isOwner && manager !== client?.manager.id && { manager: manager! }) },
+      { ...changes, ...(isOwner && manager !== client?.manager.id && { manager: manager! }) },
       {
         onSuccess: (saved) => {
           toast.success(client ? 'Изменения сохранены' : `Клиент «${saved.name}» добавлен`)
@@ -60,6 +64,7 @@ export function ClientForm({
 
   return (
     <form
+      ref={errors.form}
       noValidate
       className="grid grid-cols-1 gap-4"
       onSubmit={(event) => {

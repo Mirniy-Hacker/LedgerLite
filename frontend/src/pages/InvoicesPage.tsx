@@ -33,6 +33,9 @@ export function InvoicesPage() {
   useEffect(() => {
     if (debounced !== searchParam) setSearchParam(debounced)
   }, [debounced]) // only typing drives the URL
+  useEffect(() => {
+    if (searchParam !== debounced) setSearch(searchParam)
+  }, [searchParam]) // Back and the section tab drive the field
 
   const state = STATES.some((s) => s.id === stateParam) ? (stateParam as InvoiceState) : ''
   const invoices = useInvoices({ state, manager, search: debounced })

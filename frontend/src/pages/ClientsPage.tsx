@@ -21,6 +21,9 @@ export function ClientsPage() {
   useEffect(() => {
     if (debounced !== searchParam) setSearchParam(debounced)
   }, [debounced]) // only typing drives the URL
+  useEffect(() => {
+    if (searchParam !== debounced) setSearch(searchParam)
+  }, [searchParam]) // Back and the section tab drive the field
 
   const clients = useClients({ manager, search: debounced })
   const rows = clients.data?.pages.flatMap((page) => page.results) ?? []

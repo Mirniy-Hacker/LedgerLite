@@ -60,7 +60,9 @@ export function ClientPage() {
           <div className="mt-4 grid gap-6 md:grid-cols-2">
             <div>
               <ul>
-                {data.contact_person ? <Contact icon={UserRound}>{data.contact_person}</Contact> : null}
+                {data.contact_person ? (
+                  <Contact icon={UserRound}>{data.contact_person}</Contact>
+                ) : null}
                 {data.phone ? (
                   <Contact icon={Phone}>
                     <a className={link} href={`tel:${data.phone.replace(/[^\d+]/g, '')}`}>
@@ -83,7 +85,7 @@ export function ClientPage() {
                 <p className="text-muted mt-3 text-sm">Ответственный: {data.manager.name}</p>
               ) : null}
             </div>
-            <dl className="border-separator grid grid-cols-2 gap-4 border-t pt-5 md:border-t-0 md:border-l md:pt-1 md:pl-7">
+            <dl className="border-separator flex flex-wrap content-start gap-x-8 gap-y-4 border-t *:min-w-[calc(50%-1rem)] pt-5 md:border-t-0 md:border-l md:pt-1 md:pl-7">
               <div>
                 <dt className="text-muted text-sm">Долг</dt>
                 <dd className="mt-0.5 text-xl font-semibold">

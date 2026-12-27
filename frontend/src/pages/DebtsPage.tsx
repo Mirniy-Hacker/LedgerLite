@@ -16,7 +16,7 @@ function DebtorGroup({ row, showManager }: { row: DebtRow; showManager: boolean 
   const { client } = row
   return (
     <Panel>
-      <header className="flex items-center gap-2 px-4 pt-4 pb-2 md:px-5">
+      <header className="flex items-center gap-2 px-4 pt-4 pb-2 lg:px-5">
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold">
             <Link to={`/clients/${client.id}`} className="hover:text-accent transition-colors">
@@ -97,15 +97,15 @@ export function DebtsPage() {
             aria-label="Общие показатели"
             className="bg-panel mb-5 rounded-3xl p-5 text-white md:p-7"
           >
-            <div className="md:flex md:items-end md:justify-between md:gap-8">
+            <div className="lg:flex lg:flex-wrap lg:items-end lg:justify-between lg:gap-x-8 lg:gap-y-5">
               <div>
                 <p className="text-panel-muted text-sm">Клиенты должны</p>
                 <Money
                   value={summary.outstanding}
-                  className="mt-1 block text-[2.5rem] leading-none proportional-nums font-semibold tracking-tight md:text-5xl"
+                  className="mt-1 block text-[clamp(1.75rem,9.5vw,2.5rem)] leading-none proportional-nums font-semibold tracking-tight lg:text-5xl"
                 />
               </div>
-              <dl className="mt-5 grid grid-cols-2 gap-4 md:mt-0 md:flex md:gap-10">
+              <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-4 *:min-w-[calc(50%-1rem)] lg:mt-0 lg:gap-x-10 lg:*:min-w-0">
                 <div>
                   <dt className="text-panel-muted text-sm">Просрочено</dt>
                   <dd className="mt-0.5 text-lg font-semibold">
@@ -121,9 +121,7 @@ export function DebtsPage() {
                   <dd className="mt-0.5 text-lg font-semibold">
                     <Money value={summary.received_this_month} />
                   </dd>
-                  <dd className="text-panel-muted text-[0.8125rem]">
-                    с начала месяца
-                  </dd>
+                  <dd className="text-panel-muted text-[0.8125rem]">с начала месяца</dd>
                 </div>
               </dl>
             </div>

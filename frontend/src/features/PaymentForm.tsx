@@ -77,6 +77,7 @@ export function PaymentForm({ invoice, onDone }: { invoice: Invoice; onDone: () 
 
   return (
     <form
+      ref={errors.form}
       noValidate
       className="grid grid-cols-1 gap-4"
       onSubmit={(event: FormEvent) => {

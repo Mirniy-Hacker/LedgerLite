@@ -57,6 +57,7 @@ export async function prepareInvoice(page: Page, options: { amount: string; due:
     issued_on: isoDay(-60),
     due_on: isoDay(options.due),
     sent: true,
+    idempotency_key: crypto.randomUUID(),
   })
   expect(invoice.status).toBe(201)
   return invoice.body

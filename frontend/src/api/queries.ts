@@ -26,7 +26,12 @@ export const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: handleAuthError }),
   mutationCache: new MutationCache({ onError: handleAuthError }),
   defaultOptions: {
+    // Offline work must fail visibly. By default a payment entered without a signal
+    // would wait silently and be sent later, when it may already be entered again.
+    mutations: { networkMode: 'always' },
     queries: {
+      networkMode: 'always',
+      refetchOnReconnect: true,
       staleTime: 15_000,
       retry: (count, error) =>
         count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
@@ -53,8 +58,15 @@ function switchSession(session: Session) {
 export function useSession() {
   return useQuery({
     queryKey: ['session'],
-    queryFn: () => request<Session>('GET', '/auth/session'),
+    queryFn: async () => {
+      const fresh = await request<Session>('GET', '/auth/session')
+      const known = queryClient.getQueryData<Session>(['session'])?.user
+      // Someone else signed in from another tab: start over with their data only.
+      if (known && fresh.user && known.id !== fresh.user.id) window.location.reload()
+      return fresh
+    },
     staleTime: Infinity,
+    refetchOnWindowFocus: 'always',
   })
 }
 
@@ -158,7 +170,7 @@ export interface ClientInput {
 }
 
 export function useSaveClient(id?: number) {
-  return useWrite((body: ClientInput) =>
+  return useWrite((body: Partial<ClientInput>) =>
     id
       ? request<Client>('PATCH', `/clients/${id}`, { body })
       : request<Client>('POST', '/clients', { body }),
@@ -173,10 +185,11 @@ export interface InvoiceInput {
   issued_on: string
   due_on: string
   sent?: boolean
+  idempotency_key?: string
 }
 
 export function useSaveInvoice(id?: number) {
-  return useWrite((body: InvoiceInput) =>
+  return useWrite((body: Partial<InvoiceInput>) =>
     id
       ? request<InvoiceDetail>('PATCH', `/invoices/${id}`, { body })
       : request<InvoiceDetail>('POST', '/invoices', { body }),
