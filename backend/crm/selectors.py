@@ -1,7 +1,9 @@
 """Read side: filters, balances and receivables figures. Always starts from an
 access-scoped queryset, so no figure can include someone else's money."""
 
-from django.db.models import Count, DecimalField, F, Prefetch, Q, Sum, Value
+import re
+
+from django.db.models import Count, DecimalField, F, Func, Prefetch, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -46,13 +48,30 @@ def client_list(user, *, search="", manager=None):
     if manager:
         queryset = queryset.filter(manager_id=manager)
     if search:
-        queryset = queryset.filter(
+        matches = (
             Q(name__icontains=search)
             | Q(contact_person__icontains=search)
             | Q(phone__icontains=search)
             | Q(email__icontains=search)
         )
+        if digits := _phone_digits(search):
+            queryset = queryset.alias(phone_digits=PHONE_DIGITS)
+            matches |= Q(phone_digits__contains=digits)
+        queryset = queryset.filter(matches)
     return queryset.order_by("name", "id")
+
+
+PHONE_DIGITS = Func(
+    F("phone"), Value(r"\D"), Value(""), Value("g"), function="REGEXP_REPLACE"
+)
+
+
+def _phone_digits(search):
+    """"067 555-44-33" and "+380675554433" are one number, however it was stored."""
+    if not re.fullmatch(r"[\d\s()+\-.]+", search):
+        return ""
+    digits = re.sub(r"\D", "", search)
+    return re.sub(r"^(380|0)", "", digits) if len(digits) >= 5 else ""
 
 
 # --- Invoices --------------------------------------------------------------

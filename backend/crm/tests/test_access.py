@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 
 from accounts.models import Role
@@ -45,7 +46,13 @@ class ManagerIsolationTests(ApiTestCase):
             with self.subTest(method=method, path=path):
                 response = getattr(self.as_boris, method)(path, body, format="json")
                 self.assertError(response, 404, "not_found")
-        body = {"client": self.romashka.pk, "title": "x", "amount": "5", "due_on": today}
+        body = {
+            "client": self.romashka.pk,
+            "title": "x",
+            "amount": "5",
+            "due_on": today,
+            "idempotency_key": str(uuid.uuid4()),
+        }
         response = self.as_boris.post("/api/invoices", body, format="json")
         self.assertError(response, 400, "client_invalid", "client")
         self.assertEqual(Invoice.objects.count(), 1)
@@ -92,6 +99,7 @@ class ManagerIsolationTests(ApiTestCase):
             "title": "Услуги",
             "amount": "10",
             "due_on": (self.today + timedelta(days=5)).isoformat(),
+            "idempotency_key": str(uuid.uuid4()),
         }
         response = self.as_owner.post("/api/invoices", body, format="json")
         self.assertError(response, 400, "manager_mismatch", "manager")

@@ -52,6 +52,7 @@ class InvoiceInput(StrictSerializer):
     issued_on = serializers.DateField(required=False)
     due_on = serializers.DateField()
     sent = serializers.BooleanField(required=False, default=False)
+    idempotency_key = serializers.UUIDField()
 
 
 class InvoiceUpdate(StrictSerializer):

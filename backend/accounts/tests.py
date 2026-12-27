@@ -47,6 +47,12 @@ class LoginTests(TestCase):
         codes = [self.login("nope", **headers).status_code for _ in range(11)]
         self.assertEqual(codes, [400] * 10 + [429])
 
+    def test_admin_login_shares_the_limit(self):
+        body = {"username": "anna", "password": "nope"}
+        codes = [self.client.post("/admin/login/", body).status_code for _ in range(11)]
+        self.assertEqual(codes, [200] * 10 + [429])
+        self.assertEqual(self.login(**self.csrf()).status_code, 429)
+
     @override_settings(DEBUG=False)
     def test_security_headers(self):
         response = self.api.get("/api/auth/session")

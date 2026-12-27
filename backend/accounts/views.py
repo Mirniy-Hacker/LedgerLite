@@ -1,5 +1,7 @@
 from django.conf import settings
+from django.contrib import admin
 from django.contrib.auth import authenticate, login, logout
+from django.http import HttpResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework.permissions import AllowAny
@@ -41,6 +43,18 @@ class LoginView(APIView):
             raise BusinessError("invalid_credentials", "Неверный логин или пароль.")
         login(request, user)
         return Response(session_payload(user))
+
+
+def admin_login(request):
+    """The admin form signs in the same accounts, so it shares the same limits."""
+    if request.method == "POST":
+        request.data = request.POST  # where the throttles look for the username
+        allowed = [
+            throttle().allow_request(request, None) for throttle in LoginView.throttle_classes
+        ]
+        if not all(allowed):
+            return HttpResponse("Слишком много попыток. Подождите минуту.", status=429)
+    return admin.site.login(request)
 
 
 class LogoutView(APIView):

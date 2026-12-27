@@ -137,8 +137,18 @@ def _check_dates(issued_on, due_on):
 
 @transaction.atomic
 def create_invoice(
-    actor, *, client_id, title, amount, due_on, issued_on=None, manager_id=None, sent=False
+    actor,
+    *,
+    client_id,
+    title,
+    amount,
+    due_on,
+    issued_on=None,
+    manager_id=None,
+    sent=False,
+    idempotency_key=None,
 ):
+    """Returns the existing invoice when the same request is retried."""
     try:
         client = _lock_client(actor, client_id)
     except Http404:
@@ -152,15 +162,31 @@ def create_invoice(
         )
     issued_on = issued_on or timezone.localdate()
     _check_dates(issued_on, due_on)
-    invoice = Invoice.objects.create(
-        client=client,
-        title=title,
-        amount=amount,
-        issued_on=issued_on,
-        due_on=due_on,
-        status=InvoiceStatus.AWAITING if sent else InvoiceStatus.ISSUED,
-        created_by=actor,
-    )
+    if idempotency_key:
+        existing = Invoice.objects.filter(idempotency_key=idempotency_key).first()
+        if existing:
+            stored = (existing.title, existing.amount, existing.issued_on, existing.due_on)
+            same = stored == (title, amount, issued_on, due_on)
+            if same and existing.client_id == client.pk:
+                return existing
+            raise Conflict(
+                "idempotency_conflict", "Счёт уже создан с другими данными. Обновите страницу."
+            )
+    try:
+        with transaction.atomic():
+            invoice = Invoice.objects.create(
+                client=client,
+                title=title,
+                amount=amount,
+                issued_on=issued_on,
+                due_on=due_on,
+                status=InvoiceStatus.AWAITING if sent else InvoiceStatus.ISSUED,
+                idempotency_key=idempotency_key,
+                created_by=actor,
+            )
+    except IntegrityError:
+        # The same key was used for another client at the same moment.
+        raise Conflict("idempotency_conflict", "Эта операция уже выполнена.") from None
     invoice.number = f"{issued_on.year}-{invoice.pk:04d}"
     invoice.save(update_fields=["number"])
     _record(invoice, EventKind.CREATED, actor, amount=amount)

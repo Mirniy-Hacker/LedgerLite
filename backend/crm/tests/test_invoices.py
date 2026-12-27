@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -14,6 +15,7 @@ class InvoiceTests(ApiTestCase):
             "title": "Сайт",
             "amount": "1500.50",
             "due_on": (self.today + timedelta(days=7)).isoformat(),
+            "idempotency_key": str(uuid.uuid4()),
             **extra,
         }
 
@@ -25,6 +27,27 @@ class InvoiceTests(ApiTestCase):
         self.assertEqual(response.data["number"], f"{self.today.year}-{response.data['id']:04d}")
         sent = self.as_anna.post("/api/invoices", self.body(sent=True), format="json")
         self.assertEqual(sent.data["status"], "awaiting")
+
+    def test_retry_does_not_create_a_second_invoice(self):
+        body = self.body()
+        first = self.as_anna.post("/api/invoices", body, format="json")
+        second = self.as_anna.post("/api/invoices", body, format="json")
+        self.assertEqual(first.data["id"], second.data["id"])
+        self.assertEqual(len(second.data["events"]), 1)
+        other = self.make_client(self.anna, "Другой")
+        for change in ({"client": other.pk}, {"amount": "1.00"}):
+            response = self.as_anna.post("/api/invoices", {**body, **change}, format="json")
+            self.assertError(response, 409, "idempotency_conflict")
+        self.assertEqual(Invoice.objects.count(), 2)
+
+    def test_phone_search_ignores_formatting(self):
+        self.as_anna.patch(
+            f"/api/clients/{self.romashka.pk}", {"phone": "+380 (67) 555-44-33"}, format="json"
+        )
+        for query, count in (("+380675554433", 1), ("067 555 44 33", 1), ("5554433", 1), ("0999", 0)):
+            with self.subTest(query=query):
+                found = self.as_anna.get("/api/clients", {"search": query}).data["count"]
+                self.assertEqual(found, count)
 
     def test_due_date_cannot_precede_issue_date(self):
         yesterday = (self.today - timedelta(days=1)).isoformat()

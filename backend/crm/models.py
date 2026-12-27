@@ -57,6 +57,8 @@ class Invoice(models.Model):
     )
     issued_on = models.DateField()
     due_on = models.DateField()
+    # Same purpose as in Payment; empty for invoices created by commands.
+    idempotency_key = models.UUIDField(unique=True, null=True, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
