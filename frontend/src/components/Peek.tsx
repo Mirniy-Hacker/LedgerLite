@@ -2,9 +2,10 @@ import { Button, Drawer } from '@heroui/react'
 import { ArrowLeft, Maximize2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { ClientView } from '@/features/ClientView'
-import { InvoiceView } from '@/features/InvoiceView'
-import { PEEK_KINDS, type PeekKind, usePeek } from '@/lib/hooks'
+import { ClientQuick } from '@/features/ClientQuick'
+import { InvoiceQuick } from '@/features/InvoiceQuick'
+import { PEEK_KINDS, type PeekKind, useIsWide, usePeek } from '@/lib/hooks'
+import type { QuickControls } from './QuickFrame'
 
 interface Target {
   kind: PeekKind
@@ -26,7 +27,7 @@ export function PeekHost() {
   const { pathname } = useLocation()
   const { close, depth } = usePeek()
   const navigate = useNavigate()
-  const back = () => (depth ? void navigate(-1) : close())
+  const isWide = useIsWide()
   // The last content stays while the panel slides away.
   const [shown, setShown] = useState(target)
   const current = target ?? shown
@@ -37,50 +38,48 @@ export function PeekHost() {
   // Leaving for a full page must not leave the panel's ghost behind.
   useEffect(() => setShown(null), [pathname])
 
+  const controls: QuickControls = {
+    leading:
+      depth > 1 ? (
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Назад"
+          className="-ml-2"
+          onPress={() => void navigate(-1)}
+        >
+          <ArrowLeft />
+        </Button>
+      ) : null,
+    trailing: (
+      <>
+        {current ? (
+          <Link
+            to={`/${current.kind}s/${current.id}`}
+            aria-label="Открыть страницу"
+            title="Открыть страницу"
+            className="text-muted hover:text-foreground hover:bg-default grid size-9 place-items-center rounded-lg transition-colors pointer-coarse:size-11"
+          >
+            <Maximize2 className="size-4" aria-hidden />
+          </Link>
+        ) : null}
+        <Button isIconOnly variant="ghost" aria-label="Закрыть" onPress={close}>
+          <X />
+        </Button>
+      </>
+    ),
+  }
+
   return (
     <Drawer.Backdrop isOpen={!!target} onOpenChange={(open) => !open && close()}>
-      <Drawer.Content placement="right">
-        <Drawer.Dialog className="bg-background w-full! max-w-none! gap-0 p-0 md:w-[min(42rem,calc(100vw-5rem))]!">
-          <div className="border-border bg-surface flex shrink-0 items-center gap-1 border-b px-2 pt-[env(safe-area-inset-top)]">
-            <Button variant="ghost" className="my-1.5 md:hidden" onPress={back}>
-              <ArrowLeft />
-              Назад
-            </Button>
-            {depth > 1 ? (
-              <Button variant="ghost" className="my-1.5 max-md:hidden" onPress={back}>
-                <ArrowLeft />
-                Назад
-              </Button>
-            ) : null}
-            {current ? (
-              <Link
-                to={`/${current.kind}s/${current.id}`}
-                className="text-muted hover:text-foreground hover:bg-default ml-auto inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors pointer-coarse:h-11"
-              >
-                <Maximize2 className="size-4" aria-hidden />
-                <span className="max-md:sr-only">Открыть страницу</span>
-              </Link>
-            ) : null}
-            <Button
-              isIconOnly
-              variant="ghost"
-              aria-label="Закрыть"
-              className="my-1.5 max-md:hidden"
-              onPress={close}
-            >
-              <X />
-            </Button>
-          </div>
-          <Drawer.Body
-            key={current ? `${current.kind}${current.id}` : ''}
-            className="text-foreground m-0 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-4"
-          >
-            {current?.kind === 'invoice' ? (
-              <InvoiceView id={current.id} Heading={Drawer.Heading} />
-            ) : current?.kind === 'client' ? (
-              <ClientView id={current.id} Heading={Drawer.Heading} />
-            ) : null}
-          </Drawer.Body>
+      <Drawer.Content placement={isWide ? 'right' : 'bottom'}>
+        <Drawer.Dialog className="bg-surface max-h-none! max-w-none! gap-0 overflow-hidden p-0 md:rounded-l-2xl! md:w-[clamp(26rem,36vw,34rem)]!">
+          <Drawer.Handle className="pt-2 pb-1 md:hidden" />
+          {current?.kind === 'invoice' ? (
+            <InvoiceQuick key={current.id} id={current.id} controls={controls} />
+          ) : current?.kind === 'client' ? (
+            <ClientQuick key={current.id} id={current.id} controls={controls} />
+          ) : null}
         </Drawer.Dialog>
       </Drawer.Content>
     </Drawer.Backdrop>

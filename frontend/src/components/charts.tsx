@@ -153,34 +153,44 @@ export function AgingRows({
   aging,
   outstanding,
   wrap,
+  isElastic,
 }: {
   aging: Aging
   outstanding: string
   wrap?: (code: AgingCode, isEmpty: boolean, content: ReactNode) => ReactNode
+  /** Rows share the height that is there. */
+  isElastic?: boolean
 }) {
   return (
-    <ul>
+    <ul className={cx(isElastic && 'divide-separator flex h-full flex-col divide-y lg:*:flex lg:*:flex-1 lg:*:flex-col lg:*:justify-center')}>
       {aging.map(({ code, amount, invoices }) => {
         const content = (
-          <span className="flex min-h-10 items-center gap-2.5 text-sm">
+          <span className="flex min-h-8 items-center gap-2.5 text-sm pointer-coarse:min-h-10">
             <span
               className="size-2.5 shrink-0 rounded-[3px]"
               style={{ backgroundColor: AGING[code].color }}
               aria-hidden
             />
-            <span className="min-w-0 flex-1">
-              {AGING[code].label}
-              <span className="text-muted block text-xs">
-                {plural(invoices, 'счёт', 'счёта', 'счетов')}
-              </span>
+            <span className="min-w-0 flex-1 truncate">
+              <span className="@max-2xs:hidden">{AGING[code].label}</span>
+              <span className="@2xs:hidden">{AGING[code].short}</span>
+              {invoices ? (
+                <span className="text-muted ml-2 text-xs @max-xs:hidden">
+                  {plural(invoices, 'счёт', 'счёта', 'счетов')}
+                </span>
+              ) : null}
             </span>
             <Money value={amount} className="font-medium" />
-            <span className="text-muted w-10 text-right text-xs tabular-nums">
+            <span className="text-muted w-8 text-right text-xs tabular-nums">
               {Math.round(percent(amount, outstanding))}%
             </span>
           </span>
         )
-        return <li key={code}>{wrap ? wrap(code, !invoices, content) : content}</li>
+        return (
+          <li key={code} className="@container">
+            {wrap ? wrap(code, !invoices, content) : content}
+          </li>
+        )
       })}
     </ul>
   )

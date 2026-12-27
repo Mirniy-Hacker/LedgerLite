@@ -1,5 +1,6 @@
 import { Button } from '@heroui/react'
 import {
+  ChevronDown,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -7,6 +8,7 @@ import {
   Phone,
   Plus,
 } from 'lucide-react'
+import { motion } from 'motion/react'
 import { type ReactNode, useState } from 'react'
 import { useDebts, useSession } from '@/api/queries'
 import type { AgingCode, DebtRow, DebtsReport, Invoice } from '@/api/types'
@@ -32,7 +34,7 @@ import { days, plural } from '@/lib/dates'
 import { useManagerFilter } from '@/lib/filters'
 import { useIsWide, useParam, usePeek, useSearchParam } from '@/lib/hooks'
 import { AGING, agingOf } from '@/lib/labels'
-import { fromMinor, percent, toMinor } from '@/lib/money'
+import { compactMoney, fromMinor, percent, toMinor } from '@/lib/money'
 
 const SORTS: SortOption[] = [
   { id: 'age', label: 'Давность просрочки' },
@@ -79,7 +81,7 @@ function Overview({
         <Figures
           items={[
             {
-              label: 'Клиенты должны',
+              label: 'Общий долг',
               value: summary.outstanding,
               note: plural(summary.clients_count, 'клиент', 'клиента', 'клиентов'),
             },
@@ -97,12 +99,12 @@ function Overview({
             },
           ]}
         />
-        <div className="border-separator @max-4xl:border-t px-4 py-3 @4xl:border-l">
+        <div className="border-separator px-4 pt-3 pb-1.5 @lg:py-3 @max-4xl:border-t @4xl:border-l">
           <AgingBar aging={summary.aging} selected={age} />
           <div
             role="group"
             aria-label="Показать счета по сроку просрочки"
-            className="-mx-2 mt-1.5 grid grid-cols-2 gap-x-1 @lg:grid-cols-4"
+            className="-mx-2 mt-1.5 grid grid-cols-4 gap-x-1"
           >
             {summary.aging.map(({ code, amount, invoices }) => (
               <button
@@ -113,19 +115,22 @@ function Overview({
                 aria-label={`${AGING[code].label}: ${plural(invoices, 'счёт', 'счёта', 'счетов')}`}
                 onClick={() => onAge(age === code ? null : code)}
                 className={cx(
-                  'min-h-11 min-w-0 rounded-lg px-2 py-1 text-left transition-colors disabled:opacity-50',
+                  'min-h-11 min-w-0 rounded-lg px-1.5 py-1 text-left @lg:px-2 transition-colors disabled:opacity-50',
                   age === code ? 'bg-accent-soft' : 'enabled:hover:bg-surface-secondary',
                   invoices > 0 && 'cursor-pointer',
                 )}
               >
                 <span className="text-muted flex items-center gap-1.5 text-xs">
                   <span
-                    className="size-2 shrink-0 rounded-[2px]"
+                    className="size-2 shrink-0 rounded-[2px] @max-lg:hidden"
                     style={{ backgroundColor: AGING[code].color }}
                   />
                   <span className="truncate">{AGING[code].short}</span>
                 </span>
-                <Money value={amount} className="block text-sm font-medium" />
+                <span className="block truncate text-sm font-medium @lg:hidden" title={amount}>
+                  {compactMoney(amount)}
+                </span>
+                <Money value={amount} className="hidden text-sm font-medium @lg:block" />
               </button>
             ))}
           </div>
@@ -222,7 +227,7 @@ function ClientGroup({
       </div>
     ),
     due: oldest ? (
-      <span className="text-muted text-xs">до {days(oldest)} просрочки</span>
+      <span className="text-muted text-xs">просрочка {days(oldest)}</span>
     ) : (
       <span className="text-muted text-xs">без просрочки</span>
     ),
@@ -274,45 +279,80 @@ function ClientGroup({
   )
 }
 
-function ClientCard({ row, showManager }: { row: DebtRow; showManager: boolean }) {
-  const { client } = row
+/** A debtor on a phone: one line to act on, or one line that unfolds into invoices. */
+function DebtorItem({
+  row,
+  showManager,
+  isOpen,
+  onToggle,
+}: {
+  row: DebtRow
+  showManager: boolean
+  isOpen: boolean
+  onToggle: () => void
+}) {
+  const { client, invoices } = row
+  const menu = useClientMenu()(client)
+  const events = useRowEvents(() => menu, onToggle)
+  if (invoices.length === 1) {
+    return <InvoiceListItem invoice={invoices[0]} heading="client" showManager={showManager} />
+  }
+  const oldest = Math.max(...invoices.map((invoice) => invoice.days_overdue))
   return (
-    <Panel>
-      <header className="border-separator flex items-center gap-2 border-b py-2.5 pr-3 pl-4">
+    <li>
+      <div
+        {...events}
+        className="active:bg-surface-secondary flex items-center gap-2 py-2 pr-2.5 pl-4 text-sm"
+      >
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold">
-            <PeekLink kind="client" id={client.id}>
-              {client.name}
-            </PeekLink>
-          </h2>
-          <p className="text-muted truncate text-sm">
-            {[client.contact_person, showManager && row.manager.name]
-              .filter(Boolean)
-              .join(' · ') || client.phone}
+          <PeekLink kind="client" id={client.id} className="block truncate font-medium">
+            {client.name}
+          </PeekLink>
+          <p className="text-muted truncate text-xs leading-5">
+            {plural(invoices.length, 'счёт', 'счёта', 'счетов')}
+            {oldest ? (
+              <span className="text-danger-tone font-medium"> · просрочка {days(oldest)}</span>
+            ) : (
+              ' · без просрочки'
+            )}
+            {showManager ? ` · ${row.manager.name}` : ''}
           </p>
         </div>
-        {row.invoices.length > 1 ? (
-          <p className="shrink-0 text-right text-sm">
-            <span className="text-muted block">Всего</span>
-            <Money value={row.outstanding} className="font-semibold" />
-          </p>
-        ) : null}
-        {client.phone ? (
-          <a
-            href={telHref(client.phone)}
-            aria-label={`Позвонить: ${client.name}, ${client.phone}`}
-            className="text-neutral-tone active:bg-surface-secondary grid size-11 shrink-0 place-items-center rounded-lg"
-          >
-            <Phone className="size-5" strokeWidth={1.8} />
-          </a>
-        ) : null}
-      </header>
-      <ul className="divide-separator divide-y">
-        {row.invoices.map((invoice) => (
-          <InvoiceListItem key={invoice.id} invoice={invoice} heading="title" hideStatus />
-        ))}
-      </ul>
-    </Panel>
+        <Money value={row.outstanding} className="font-semibold" />
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-label={`Счета клиента ${client.name}`}
+          onClick={onToggle}
+          className="text-muted grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg"
+        >
+          <ChevronDown className={cx('size-5 transition-transform', isOpen && 'rotate-180')} />
+        </button>
+      </div>
+      {isOpen ? (
+        <motion.ul
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18 }}
+          className="bg-surface-secondary divide-separator border-separator divide-y border-t"
+        >
+          {invoices.map((invoice) => (
+            <InvoiceListItem key={invoice.id} invoice={invoice} heading="title" />
+          ))}
+          {client.phone ? (
+            <li>
+              <a
+                href={telHref(client.phone)}
+                className="text-accent flex h-11 items-center gap-2 px-4 text-sm font-medium"
+              >
+                <Phone className="size-4" aria-hidden />
+                Позвонить {client.phone}
+              </a>
+            </li>
+          ) : null}
+        </motion.ul>
+      ) : null}
+    </li>
   )
 }
 
@@ -324,7 +364,8 @@ export function DebtsPage() {
   const search = useSearchParam()
   const [ageParam, setAge] = useParam('age')
   const [sortParam, setSort] = useParam('sort')
-  const [closed, setClosed] = useState<ReadonlySet<number>>(new Set())
+  // Unfolded on wide screens and folded on phones, except for the clients flipped by hand.
+  const [flipped, setFlipped] = useState<ReadonlySet<number>>(new Set())
   const debts = useDebts(manager)
 
   const age = ageParam in AGING ? (ageParam as AgingCode) : null
@@ -332,10 +373,10 @@ export function DebtsPage() {
   const summary = debts.data?.summary
   const rows = select(debts.data?.clients ?? [], age, search.value, sort)
   const showManager = isOwner && !manager
-  const allClosed = rows.length > 0 && rows.every((row) => closed.has(row.client.id))
+  const allClosed = rows.length > 0 && rows.every((row) => flipped.has(row.client.id))
 
   const toggle = (id: number) =>
-    setClosed((previous) => {
+    setFlipped((previous) => {
       const next = new Set(previous)
       if (!next.delete(id)) next.add(id)
       return next
@@ -372,7 +413,7 @@ export function DebtsPage() {
           isDisabled={!rows.length}
           aria-label={allClosed ? 'Развернуть всех клиентов' : 'Свернуть всех клиентов'}
           onPress={() =>
-            setClosed(allClosed ? new Set() : new Set(rows.map((row) => row.client.id)))
+            setFlipped(allClosed ? new Set() : new Set(rows.map((row) => row.client.id)))
           }
         >
           {allClosed ? <ChevronsUpDown /> : <ChevronsDownUp />}
@@ -419,18 +460,26 @@ export function DebtsPage() {
                     key={row.client.id}
                     row={row}
                     showManager={showManager}
-                    isOpen={!closed.has(row.client.id)}
+                    isOpen={!flipped.has(row.client.id)}
                     onToggle={() => toggle(row.client.id)}
                   />
                 ))}
               </table>
             </Panel>
           ) : (
-            <div className="grid grid-cols-1 gap-3">
-              {rows.map((row) => (
-                <ClientCard key={row.client.id} row={row} showManager={showManager} />
-              ))}
-            </div>
+            <Panel>
+              <ul className="divide-separator divide-y">
+                {rows.map((row) => (
+                  <DebtorItem
+                    key={row.client.id}
+                    row={row}
+                    showManager={showManager}
+                    isOpen={flipped.has(row.client.id)}
+                    onToggle={() => toggle(row.client.id)}
+                  />
+                ))}
+              </ul>
+            </Panel>
           )}
         </div>
       )}

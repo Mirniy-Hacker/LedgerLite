@@ -15,7 +15,7 @@ test('a panel opens over the list and leaves filters and position alone', async 
 
   await names.nth(9).click()
   await expect(panel(page).getByRole('heading').first()).toBeVisible()
-  await panel(page).getByRole('link', { name: 'Открыть', exact: true }).click()
+  await panel(page).locator('a[href*="client="]').first().click()
   await expect(page).toHaveURL(/sort=-balance&client=\d+/)
   await page.goBack()
   await page.goBack()
@@ -87,4 +87,46 @@ test('the sidebar collapses to icons and stays that way', async ({ page }, info)
   await page.reload()
   await expect(page.getByRole('link', { name: 'Счета', exact: true })).toBeVisible()
   expect(await width()).toBeLessThan(70)
+})
+
+test('the overview fits one desktop screen, whatever its height', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'phones scroll a little')
+  await signIn(page, 'owner')
+  for (const [width, height] of [[1366, 768], [1440, 900], [1920, 1080], [1366, 640]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/overview')
+    await expect(page.getByText('Последние оплаты')).toBeVisible()
+    await expect(page.getByRole('main').getByRole('button', { name: /Внести оплату/ }).first()).toBeVisible()
+    const { content, clipped } = await page.evaluate(() => ({
+      content: document.documentElement.scrollHeight,
+      // Rows cut in half by the bottom of their card.
+      clipped: [...document.querySelectorAll('main section li, main section tr')].filter((row) => {
+        const card = row.closest('section')!.getBoundingClientRect()
+        return row.getBoundingClientRect().bottom > card.bottom + 1
+      }).length,
+    }))
+    expect(content, `${width}×${height}`).toBeLessThanOrEqual(height)
+    expect(clipped, `${width}×${height}`).toBe(0)
+  }
+})
+
+test('a side panel keeps its actions in view and scrolls in one place', async ({ page }) => {
+  await signIn(page, 'owner')
+  await page.goto('/debts')
+  await page.getByRole('main').locator('a[href*="invoice="], a[href*="client="]').first().click()
+  const card = panel(page)
+  await expect(card.getByRole('tab').first()).toBeVisible()
+  for (const tab of await card.getByRole('tab').all()) {
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-selected', 'true')
+    await expect(card.locator('footer').getByRole('button').first()).toBeInViewport({ ratio: 1 })
+    const scrollable = await card.evaluate(
+      (root) =>
+        [root, ...root.querySelectorAll('*')].filter((element) => {
+          const { overflowY } = getComputedStyle(element)
+          return /auto|scroll/.test(overflowY) && element.scrollHeight > element.clientHeight + 1
+        }).length,
+    )
+    expect(scrollable).toBeLessThanOrEqual(1)
+  }
 })

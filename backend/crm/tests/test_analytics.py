@@ -1,6 +1,9 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from crm import analytics
 from crm.tests.base import ApiTestCase
 
@@ -70,11 +73,42 @@ class AnalyticsTests(ApiTestCase):
         self.pay(self.as_boris, foreign, "1000.00")
         for query in ({}, {"manager": self.boris.pk}, {"client": self.lavka.pk}):
             data = self.report(self.as_anna, **query)
-            self.assertIsNone(data["managers"])
+            self.assertNotIn("managers", data)
             self.assertEqual(data["received"]["amount"], "0.00")
             self.assertEqual(data["debt"]["overdue"], "0.00")
             self.assertEqual(data["recent_payments"], [])
         self.assertEqual(self.report(self.as_owner)["received"]["amount"], "1000.00")
+
+    def test_a_manager_answer_never_depends_on_colleagues(self):
+        """Whatever a colleague earns, the bytes a manager receives stay the same."""
+        urls = [
+            "/api/analytics",
+            f"/api/analytics?manager={self.boris.pk}",
+            f"/api/analytics?client={self.lavka.pk}&months=12",
+            "/api/debts",
+            f"/api/debts?manager={self.boris.pk}",
+        ]
+        before = [self.as_anna.get(url).content for url in urls]
+        foreign = self.make_invoice(self.lavka, "98765.43", due_in=-70, issued_ago=80)
+        self.pay(self.as_boris, foreign, "4321.09")
+        self.report(self.as_owner)
+        after = [self.as_anna.get(url) for url in urls]
+        self.assertEqual([response.content for response in after], before)
+        for response in after:
+            body = response.content.decode()
+            for secret in ("Лавка", "Boris", "98765", "4321"):
+                self.assertNotIn(secret, body)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertIn("Cookie", response.headers["Vary"])
+
+    def test_access_is_applied_before_aggregation(self):
+        """Every query behind a manager's report is limited to that manager."""
+        with CaptureQueriesContext(connection) as queries:
+            self.report(self.as_anna)
+        money = [q["sql"] for q in queries if "crm_invoice" in q["sql"] or "crm_payment" in q["sql"]]
+        self.assertGreaterEqual(len(money), 6)
+        for sql in money:
+            self.assertIn(f'"crm_client"."manager_id" = {self.anna.pk}', sql)
 
     def test_the_owner_compares_the_whole_team(self):
         invoice = self.make_invoice(self.lavka, "500.00", due_in=-2, issued_ago=9)

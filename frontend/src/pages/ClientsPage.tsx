@@ -125,20 +125,20 @@ function ClientListItem({ client, showManager }: { client: Client; showManager: 
   return (
     <li
       {...events}
-      className="active:bg-surface-secondary grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-2 py-3 pr-2 pl-4 [-webkit-touch-callout:none]"
+      className="active:bg-surface-secondary grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-2 py-2 pr-2 pl-4 text-sm [-webkit-touch-callout:none]"
     >
-      <PeekLink kind="client" id={client.id} className="line-clamp-2 min-w-0 font-medium">
+      <PeekLink kind="client" id={client.id} className="min-w-0 truncate font-medium">
         {client.name}
       </PeekLink>
       {hasDebt ? (
         <Money value={client.outstanding} className="self-start text-right font-semibold" />
       ) : (
-        <span className="text-muted self-start text-sm">Долгов нет</span>
+        <span className="text-muted self-start">Долгов нет</span>
       )}
       <div className="col-start-3 row-span-2 row-start-1">
         <MoreMenu {...menu} className="size-11" />
       </div>
-      <div className="text-muted col-span-2 flex justify-between gap-3 text-sm">
+      <div className="text-muted col-span-2 flex justify-between gap-3 text-xs leading-5">
         <span className="min-w-0 truncate">
           {[client.contact_person, showManager && client.manager.name]
             .filter(Boolean)

@@ -9,18 +9,18 @@
   color-scheme: light;
 
   /* Cool light neutrals; depth comes from hairlines, not from heavy shadows. */
-  --background: #f4f6f9;
+  --background: #f6f8fb;
   --foreground: #1a2433;
   --surface: #ffffff;
-  --surface-secondary: #f7f9fc;
+  --surface-secondary: #f9fafd;
   --surface-tertiary: #e9eef5;
   --overlay: #ffffff;
   --muted: #5a677b;
   --default: #eaeff6;
-  --border: #dfe5ee;
-  --separator: #e9edf4;
+  --border: #e6ebf3;
+  --separator: #eff2f7;
   --field-background: #ffffff;
-  --field-border: #d3dbe6;
+  --field-border: #dce3ed;
   --field-border-width: 1px;
   --field-radius: 0.5rem;
   --field-shadow: none;
@@ -39,10 +39,12 @@
   --danger: #b5412f;
   --danger-foreground: #ffffff;
   --focus: #3a62a8;
-  --backdrop: rgb(26 36 51 / 0.32);
+  --backdrop: rgb(38 52 77 / 0.2);
 
-  --surface-shadow: 0 0 0 1px #dfe5ee, 0 1px 2px rgb(26 36 51 / 0.03);
-  --overlay-shadow: 0 0 0 1px rgb(26 36 51 / 0.07), 0 12px 32px -8px rgb(26 36 51 / 0.18);
+  --surface-shadow:
+    0 0 0 1px rgb(58 82 128 / 0.055), 0 1px 2px rgb(58 82 128 / 0.04),
+    0 6px 20px -10px rgb(58 82 128 / 0.12);
+  --overlay-shadow: 0 0 0 1px rgb(26 36 51 / 0.07), 0 16px 40px -12px rgb(38 52 77 / 0.2);
 
   /* Text and fill pairs for statuses, each at least 4.5:1. */
   --tone-neutral: #4a586c;
@@ -135,6 +137,23 @@
   .modal__dialog,
   .toast {
     border-radius: 1rem;
+  }
+
+  .tabs__list-container {
+    @apply rounded-lg;
+    background: var(--default);
+  }
+
+  .tabs__list {
+    @apply p-0.5;
+  }
+
+  .tabs__tab {
+    @apply h-7 rounded-md px-3 text-[0.8125rem] whitespace-nowrap pointer-coarse:h-10;
+  }
+
+  .tabs__indicator {
+    @apply rounded-md;
   }
 
   /* Forms: full height for thumbs, 16px text so iOS does not zoom. */

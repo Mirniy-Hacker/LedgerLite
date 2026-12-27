@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { type RefCallback, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 
 export function useMediaQuery(query: string) {
@@ -59,6 +59,32 @@ export function useSearchParam() {
 
 /** At least a small tablet: tables instead of lists. */
 export const useIsWide = () => useMediaQuery('(min-width: 768px)')
+
+/** Room for the whole dashboard on one screen. */
+export const useIsRoomy = () => useMediaQuery('(min-width: 1024px)')
+
+/** How many rows of this height the element has room for; follows its size. */
+export function useFittingRows(
+  rowHeight: number,
+  isElastic: boolean,
+  fallback: number,
+  /** Taken by a table head or a similar fixed part. */
+  reserved = 0,
+): [RefCallback<HTMLElement>, number] {
+  const [count, setCount] = useState(fallback)
+  const ref = useCallback(
+    (node: HTMLElement | null) => {
+      if (!node || !isElastic) return
+      const observer = new ResizeObserver(([entry]) =>
+        setCount(Math.max(1, Math.floor((entry.contentRect.height - reserved) / rowHeight))),
+      )
+      observer.observe(node)
+      return () => observer.disconnect()
+    },
+    [rowHeight, isElastic, reserved],
+  )
+  return [ref, isElastic ? count : fallback]
+}
 
 export type PeekKind = 'invoice' | 'client'
 export const PEEK_KINDS: PeekKind[] = ['invoice', 'client']

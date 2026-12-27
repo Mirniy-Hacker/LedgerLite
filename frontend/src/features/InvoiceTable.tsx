@@ -11,7 +11,15 @@ import { useActions } from './actions'
 import { isOpenInvoice, useInvoiceMenu } from './menus'
 
 /** Icon only in tight places, with a caption where the table is wide. */
-export function PayButton({ invoice, className }: { invoice: Invoice; className?: string }) {
+export function PayButton({
+  invoice,
+  isIcon,
+  className,
+}: {
+  invoice: Invoice
+  isIcon?: boolean
+  className?: string
+}) {
   const { pay } = useActions()
   return (
     <Button
@@ -19,13 +27,14 @@ export function PayButton({ invoice, className }: { invoice: Invoice; className?
       variant="outline"
       aria-label={`Внести оплату по счёту № ${invoice.number}`}
       className={cx(
-        'text-accent-soft-foreground min-w-8 px-0 @5xl:px-2.5 max-md:bg-accent-soft max-md:border-transparent',
+        'text-accent-soft-foreground bg-accent-soft hover:bg-accent-soft-hover min-w-8 border-transparent px-0',
+        !isIcon && '@5xl:px-2.5',
         className,
       )}
       onPress={() => pay(invoice)}
     >
       <HandCoins />
-      <span className="hidden @5xl:inline">Оплата</span>
+      {isIcon ? null : <span className="hidden @5xl:inline">Оплата</span>}
     </Button>
   )
 }
@@ -127,17 +136,27 @@ function columnsFor(heading: Heading, showManager: boolean): Column<Invoice>[] {
   return columns.filter((column) => !!column)
 }
 
-/** A row of the phone list: the same facts, the same fixed place for the action. */
+/** What matters about an invoice right now, in a couple of words. */
+function InvoiceState({ invoice }: { invoice: Invoice }) {
+  if (!isOpenInvoice(invoice)) {
+    return (
+      <span className={invoice.status === 'paid' ? 'text-success-tone' : 'text-refund-tone'}>
+        {STATUS[invoice.status].label}
+      </span>
+    )
+  }
+  return <DueLabel invoice={invoice} />
+}
+
+/** An invoice in two lines, for phones, side panels and the overview. */
 export function InvoiceListItem({
   invoice,
   heading,
   showManager,
-  hideStatus,
 }: {
   invoice: Invoice
   heading: Heading
   showManager?: boolean
-  hideStatus?: boolean
 }) {
   const peek = usePeek()
   const menu = useInvoiceMenu()(invoice)
@@ -146,40 +165,46 @@ export function InvoiceListItem({
     () => peek.open('invoice', invoice.id),
   )
   const open = isOpenInvoice(invoice)
-  const secondary = heading === 'client' ? invoice.title : `№ ${invoice.number}`
+  const state = <InvoiceState invoice={invoice} />
   return (
     <li
       {...events}
-      className="active:bg-surface-secondary grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-3 py-3 pr-3 pl-4 [-webkit-touch-callout:none]"
+      className="hover:bg-surface-secondary active:bg-surface-secondary flex cursor-pointer items-center gap-2 py-2 pr-2.5 pl-4 text-sm transition-colors [-webkit-touch-callout:none] md:pl-5"
     >
-      <div className="min-w-0 self-start">
-        <PeekLink kind="invoice" id={invoice.id} className="line-clamp-2 font-medium">
+      <div className="min-w-0 flex-1">
+        <PeekLink kind="invoice" id={invoice.id} className="block truncate font-medium">
           {heading === 'client' ? invoice.client.name : invoice.title}
         </PeekLink>
-        <p className="text-muted mt-0.5 truncate text-sm">
-          {secondary}
-          {showManager ? ` · ${invoice.manager.name}` : null}
+        <p className="text-muted truncate text-xs leading-5">
+          <span className="@2xl:hidden">{state} · </span>
+          {heading === 'client' ? (
+            <>
+              <span className="hidden @2xl:inline">№ {invoice.number} · </span>
+              {invoice.title}
+            </>
+          ) : (
+            `№ ${invoice.number}`
+          )}
+          {showManager ? ` · ${invoice.manager.name}` : ''}
         </p>
       </div>
-      <div className="self-start text-right">
-        <Money value={open ? invoice.balance : invoice.amount} className="block font-semibold" />
+      <div className="hidden w-44 shrink-0 truncate text-[0.8125rem] @2xl:block">{state}</div>
+      <div className="shrink-0 text-right @2xl:w-32">
+        <Money
+          value={open ? invoice.balance : invoice.amount}
+          className={cx('block font-semibold', !open && 'text-neutral-tone')}
+        />
         {invoice.status === 'partial' ? (
-          <p className="text-muted mt-0.5 text-sm">
+          <p className="text-muted text-xs leading-5">
             из <Money value={invoice.amount} />
           </p>
         ) : null}
       </div>
-      <div className="col-start-3 row-start-1 self-start">
-        {open ? (
-          <PayButton invoice={invoice} className="size-11!" />
-        ) : (
-          <MoreMenu {...menu} className="size-11" />
-        )}
-      </div>
-      <div className="col-span-3 row-start-2 mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
-        {hideStatus ? null : <StatusChip status={invoice.status} />}
-        {open ? <DueLabel invoice={invoice} /> : null}
-      </div>
+      {open ? (
+        <PayButton invoice={invoice} isIcon className="size-8! pointer-coarse:size-11!" />
+      ) : (
+        <MoreMenu {...menu} className="pointer-coarse:size-11" />
+      )}
     </li>
   )
 }

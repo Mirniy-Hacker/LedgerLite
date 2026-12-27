@@ -7,7 +7,7 @@ export function ClientPage() {
   return (
     <>
       <BackLink fallback="/clients">Назад</BackLink>
-      <ClientView key={id} id={id} Heading="h1" />
+      <ClientView key={id} id={id} />
     </>
   )
 }

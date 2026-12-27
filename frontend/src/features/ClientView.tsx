@@ -1,74 +1,57 @@
 import { Button } from '@heroui/react'
-import { Mail, Phone, Plus, UserRound } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/http'
 import { useAnalytics, useClient, useInvoices, useSession } from '@/api/queries'
-import type { Client, RecentPayment } from '@/api/types'
+import type { Client } from '@/api/types'
 import {
   cx,
   Figures,
   LoadError,
-  Money,
   NotFoundNote,
   Panel,
   PanelHeader,
-  PeekLink,
   RowsSkeleton,
 } from '@/components/bits'
 import { AgingBar, AgingRows, MonthsChart, MonthsLegend } from '@/components/charts'
+import { CardTabs } from '@/components/CardTabs'
 import { MoreMenu } from '@/components/Menu'
 import { MoreButton } from '@/components/MoreButton'
 import { formatDate, plural, toIso } from '@/lib/dates'
-import { methodLabel } from '@/lib/labels'
+import { useIsWide } from '@/lib/hooks'
 import { percent, toMinor } from '@/lib/money'
 import { useActions } from './actions'
 import { InvoiceTable } from './InvoiceTable'
-import { Contact, type HeadingType, Line } from './InvoiceView'
-import { telHref, useClientMenu } from './menus'
+import { ClientActions, ClientHead, clientTabs } from './clientParts'
+import { Contacts, Line } from './invoiceParts'
+import { useClientMenu } from './menus'
+import { PaymentList } from './PaymentList'
 
-function Summary({ client, Heading }: { client: Client; Heading: HeadingType }) {
+function Summary({ client }: { client: Client }) {
   const { createInvoice } = useActions()
   const menu = useClientMenu({ inCard: true })(client)
   const year = useAnalytics({ months: 12, client: client.id }).data
-  const link = 'text-accent font-medium underline-offset-4 hover:underline'
   return (
     <Panel>
       <div className="px-4 py-4 md:px-5">
         <div className="flex items-start justify-between gap-3">
-          <Heading className="min-w-0 text-lg leading-snug font-semibold tracking-tight md:text-xl">
+          <h1 className="min-w-0 text-lg leading-snug font-semibold tracking-tight md:text-xl">
             {client.name}
-          </Heading>
+          </h1>
           <div className="flex shrink-0 items-center gap-1">
-            <Button className="max-sm:hidden" onPress={() => createInvoice(client)}>
+            <Button onPress={() => createInvoice(client)}>
               <Plus />
               Новый счёт
             </Button>
             <MoreMenu {...menu} className="-mr-1" />
           </div>
         </div>
-        <ul className="mt-1.5 flex flex-wrap gap-x-5 text-sm">
-          {client.contact_person ? (
-            <Contact icon={UserRound}>{client.contact_person}</Contact>
-          ) : null}
-          {client.phone ? (
-            <Contact icon={Phone}>
-              <a className={link} href={telHref(client.phone)}>
-                {client.phone}
-              </a>
-            </Contact>
-          ) : null}
-          {client.email ? (
-            <Contact icon={Mail}>
-              <a className={link} href={`mailto:${client.email}`}>
-                {client.email}
-              </a>
-            </Contact>
-          ) : null}
-        </ul>
-        <Button className="mt-3 sm:hidden" fullWidth onPress={() => createInvoice(client)}>
-          <Plus />
-          Новый счёт
-        </Button>
+        <Contacts
+          className="mt-1.5 flex flex-wrap gap-x-5 text-sm"
+          person={client.contact_person}
+          phone={client.phone}
+          email={client.email}
+        />
       </div>
       <Figures
         className="border-separator border-t"
@@ -144,39 +127,6 @@ function Invoices({ client }: { client: Client }) {
   )
 }
 
-export function PaymentList({
-  payments,
-  showClient,
-}: {
-  payments: RecentPayment[]
-  showClient?: boolean
-}) {
-  return (
-    <ul className="pb-2">
-      {payments.map((payment) => (
-        <li key={payment.id}>
-          <PeekLink
-            kind="invoice"
-            id={payment.invoice}
-            className="hover:bg-surface-secondary flex min-h-12 items-center gap-3 px-4 py-1.5 text-sm -outline-offset-2! transition-colors md:px-5"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">
-                {showClient ? payment.client : `Счёт № ${payment.number}`}
-              </span>
-              <span className="text-muted block truncate text-xs">
-                {formatDate(payment.paid_on)} · {methodLabel(payment.method)}
-                {showClient ? ` · № ${payment.number}` : ''}
-              </span>
-            </span>
-            <Money value={payment.amount} className="text-success-tone font-semibold" />
-          </PeekLink>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function Turnover({ client }: { client: Client }) {
   const year = useAnalytics({ months: 12, client: client.id }).data
   const half = year?.months.slice(-6)
@@ -238,29 +188,47 @@ function Aside({ client }: { client: Client }) {
   )
 }
 
-export function ClientView({ id, Heading }: { id: number; Heading: HeadingType }) {
-  const client = useClient(id)
+function PhoneView({ client }: { client: Client }) {
+  return (
+    <div className="grid grid-cols-1 gap-3">
+      <Panel className="p-4 pt-2">
+        <ClientHead client={client} Heading="h1" />
+        <div className="mt-3 flex gap-2 *:flex-1">
+          <ClientActions client={client} />
+        </div>
+      </Panel>
+      <CardTabs label="Подробности о клиенте" tabs={clientTabs(client, { hasChart: true })} />
+    </div>
+  )
+}
 
-  if (client.error instanceof ApiError && client.error.status === 404) return <NotFoundNote />
-  if (client.isError && !client.data) {
-    return <LoadError error={client.error} retry={() => client.refetch()} />
+/** The full page. Phones get the summary with tabs, wide screens see everything at once. */
+export function ClientView({ id }: { id: number }) {
+  const isWide = useIsWide()
+  const query = useClient(id)
+  const client = query.data
+
+  if (query.error instanceof ApiError && query.error.status === 404) return <NotFoundNote />
+  if (query.isError && !client) {
+    return <LoadError error={query.error} retry={() => query.refetch()} />
   }
-  if (!client.data) {
+  if (!client) {
     return (
       <Panel>
         <RowsSkeleton />
       </Panel>
     )
   }
+  if (!isWide) return <PhoneView client={client} />
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 items-start gap-3 md:gap-4 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
-        <div className="grid min-w-0 grid-cols-1 gap-3 md:gap-4">
-          <Summary client={client.data} Heading={Heading} />
-          <Invoices client={client.data} />
-          <Turnover client={client.data} />
+      <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="grid min-w-0 grid-cols-1 gap-4">
+          <Summary client={client} />
+          <Invoices client={client} />
+          <Turnover client={client} />
         </div>
-        <Aside client={client.data} />
+        <Aside client={client} />
       </div>
     </div>
   )

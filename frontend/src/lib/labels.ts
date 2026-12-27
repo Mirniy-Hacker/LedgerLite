@@ -30,9 +30,9 @@ export const EVENTS: Record<EventKind, string> = {
 
 export const AGING: Record<AgingCode, { label: string; short: string; color: string }> = {
   not_due: { label: 'Срок не наступил', short: 'В срок', color: 'var(--aging-0)' },
-  d1_30: { label: '1–30 дней', short: '1–30 дней', color: 'var(--aging-1)' },
-  d31_60: { label: '31–60 дней', short: '31–60 дней', color: 'var(--aging-2)' },
-  d61_plus: { label: 'Больше 60 дней', short: '60+ дней', color: 'var(--aging-3)' },
+  d1_30: { label: '1–30 дней', short: '1–30 дн.', color: 'var(--aging-1)' },
+  d31_60: { label: '31–60 дней', short: '31–60 дн.', color: 'var(--aging-2)' },
+  d61_plus: { label: 'Больше 60 дней', short: '60+ дн.', color: 'var(--aging-3)' },
 }
 
 export function agingOf(daysOverdue: number): AgingCode {

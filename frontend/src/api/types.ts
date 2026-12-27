@@ -173,7 +173,7 @@ export interface Analytics {
   }
   months: MonthTotals[]
   aging: Aging
-  /** Only the owner compares managers; null for everyone else. */
-  managers: TeamRow[] | null
+  /** Only the owner compares managers; absent for everyone else. */
+  managers?: TeamRow[]
   recent_payments: RecentPayment[]
 }

@@ -80,7 +80,7 @@ export function PeekLink({
 
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <section className={cx('bg-surface shadow-surface overflow-clip rounded-xl', className)}>
+    <section className={cx('bg-surface shadow-surface overflow-clip rounded-2xl', className)}>
       {children}
     </section>
   )
@@ -111,33 +111,51 @@ export interface Figure {
   value: string
   note?: ReactNode
   tone?: 'danger' | 'success'
+  /** The list behind the figure; the whole cell opens it. */
+  to?: string
 }
 
-/** Key figures in one strip, split by hairlines. Two by two on phones. */
+/** Key figures in one strip, split by hairlines. Two by two on phones; a third one is a line. */
 export function Figures({ items, className }: { items: Figure[]; className?: string }) {
+  const isThree = items.length === 3
   return (
     <dl
       className={cx(
         'bg-separator grid grid-cols-2 gap-px',
-        items.length === 3
-          ? '@lg:grid-cols-3 @max-lg:*:first:col-span-2'
-          : '@xl:grid-cols-4',
+        isThree ? '@lg:grid-cols-3' : '@xl:grid-cols-4',
         className,
       )}
     >
-      {items.map(({ label, value, note, tone }) => (
-        <div key={label} className="bg-surface min-w-0 px-4 py-3 md:first:pl-5 @4xl:px-5">
+      {items.map(({ label, value, note, tone, to }) => (
+        <div
+          key={label}
+          className={cx(
+            'bg-surface relative min-w-0 px-4 py-2.5 transition-colors @lg:py-3 md:first:pl-5 @4xl:px-5',
+            isThree &&
+              '@max-lg:last:col-span-2 @max-lg:last:flex @max-lg:last:items-baseline @max-lg:last:gap-2 @max-lg:last:py-2 @max-lg:last:[&>dd]:order-1 @max-lg:last:[&>dd]:mt-0 @max-lg:last:[&>dd]:text-sm @max-lg:last:[&>dd:last-child]:order-0 @max-lg:last:[&>dd:last-child]:text-xs',
+            to && 'hover:bg-surface-secondary',
+          )}
+        >
           <dt className="text-muted text-[0.8125rem]">{label}</dt>
           <dd
             className={cx(
-              'mt-0.5 text-lg leading-tight @4xl:text-[1.375rem] font-semibold tracking-tight',
+              'mt-0.5 text-lg leading-tight font-semibold tracking-tight @4xl:text-2xl',
+              isThree && '@max-lg:in-[div:last-child]:ml-auto',
               tone === 'danger' && toMinor(value) > 0n && 'text-danger-tone',
               tone === 'success' && toMinor(value) > 0n && 'text-success-tone',
             )}
           >
-            <Money value={value} />
+            {to ? (
+              <Link to={to} className="after:absolute after:inset-0">
+                <Money value={value} />
+              </Link>
+            ) : (
+              <Money value={value} />
+            )}
           </dd>
-          {note ? <dd className="text-muted mt-0.5 text-[0.8125rem]">{note}</dd> : null}
+          {note ? (
+            <dd className="text-muted mt-0.5 truncate text-xs @lg:text-[0.8125rem]">{note}</dd>
+          ) : null}
         </div>
       ))}
     </dl>

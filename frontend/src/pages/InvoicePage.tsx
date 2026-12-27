@@ -7,7 +7,7 @@ export function InvoicePage() {
   return (
     <>
       <BackLink fallback="/invoices">Назад</BackLink>
-      <InvoiceView key={id} id={id} Heading="h1" />
+      <InvoiceView key={id} id={id} />
     </>
   )
 }

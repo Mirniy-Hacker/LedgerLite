@@ -13,7 +13,7 @@ from crm.access import clients_for, invoices_for, payments_for
 from crm.models import OPEN_STATUSES, ZERO, InvoiceStatus
 from crm.selectors import AGING_BUCKETS, _sum, manager_list
 
-RECENT_PAYMENTS = 6
+RECENT_PAYMENTS = 20
 DEBT = F("amount") - F("paid_amount")
 IS_OPEN = Q(status__in=OPEN_STATUSES)
 
@@ -60,7 +60,7 @@ def report(user, *, months=6, manager=None, client=None):
         payments = payments.filter(invoice__client_id=client)
 
     is_overdue = IS_OPEN & Q(due_on__lt=today)
-    return {
+    figures = {
         "since": since,
         "until": today,
         "issued": issued.aggregate(amount=_sum("amount"), count=Count("id")),
@@ -75,11 +75,12 @@ def report(user, *, months=6, manager=None, client=None):
         ),
         "months": _by_month(issued, received, since, months),
         "aging": _aging(invoices, today),
-        "managers": team,
         "recent_payments": payments.select_related("invoice__client").order_by("-paid_on", "-id")[
             :RECENT_PAYMENTS
         ],
     }
+    # The key exists for the owner only: a manager's answer does not even hint at a team.
+    return figures if team is None else {**figures, "managers": team}
 
 
 def _by_month(issued, received, since, months):

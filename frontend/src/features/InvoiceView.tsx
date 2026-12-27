@@ -1,10 +1,9 @@
 import { Button } from '@heroui/react'
-import { Ban, HandCoins, Mail, Phone, Send, UserRound } from 'lucide-react'
-import { motion } from 'motion/react'
-import type { ComponentType, ReactNode } from 'react'
+import { Ban } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { ApiError } from '@/api/http'
-import { useClient, useInvoice, useInvoices, useSession } from '@/api/queries'
-import type { InvoiceDetail, InvoiceEvent, Payment } from '@/api/types'
+import { useInvoice } from '@/api/queries'
+import type { InvoiceDetail, Payment } from '@/api/types'
 import {
   cx,
   LoadError,
@@ -13,23 +12,32 @@ import {
   NotFoundNote,
   Panel,
   PanelHeader,
-  PeekLink,
   RowsSkeleton,
   StatusChip,
 } from '@/components/bits'
+import { CardTabs } from '@/components/CardTabs'
 import { MoreMenu } from '@/components/Menu'
-import { dueHint, formatDate, formatMoment, plural } from '@/lib/dates'
-import { EVENTS, methodLabel, STATUS } from '@/lib/labels'
-import { formatMoney, fromMinor, percent, toMinor } from '@/lib/money'
+import { dueHint, formatDate, plural } from '@/lib/dates'
+import { useIsWide } from '@/lib/hooks'
+import { methodLabel } from '@/lib/labels'
+import { formatMoney, percent, toMinor } from '@/lib/money'
 import { useActions } from './actions'
 import { InvoiceTable } from './InvoiceTable'
-import { isOpenInvoice, telHref, useInvoiceMenu } from './menus'
+import {
+  activePayments,
+  balancesAfter,
+  ClientFacts,
+  History,
+  InvoiceActions,
+  InvoiceHead,
+  invoiceTabs,
+  NoPayments,
+  PaidBar,
+  useOtherInvoices,
+} from './invoiceParts'
+import { isOpenInvoice, useInvoiceMenu } from './menus'
 
-/** The panel names itself through its heading, the page through its h1. */
-export type HeadingType = ComponentType<{ className?: string; children: ReactNode }> | 'h1'
-
-function Summary({ invoice, Heading }: { invoice: InvoiceDetail; Heading: HeadingType }) {
-  const { pay, markSent } = useActions()
+function Summary({ invoice }: { invoice: InvoiceDetail }) {
   const menu = useInvoiceMenu({ inCard: true })(invoice)
   const isOpen = isOpenInvoice(invoice)
   const isRefunded = invoice.status === 'refunded'
@@ -44,42 +52,19 @@ function Summary({ invoice, Heading }: { invoice: InvoiceDetail; Heading: Headin
               <StatusChip status={invoice.status} />
               <span className="text-muted text-sm">Счёт № {invoice.number}</span>
             </div>
-            <Heading className="mt-2 text-lg leading-snug font-semibold tracking-tight md:text-xl">
+            <h1 className="mt-2 text-lg leading-snug font-semibold tracking-tight md:text-xl">
               {invoice.title}
-            </Heading>
+            </h1>
           </div>
           <MoreMenu {...menu} className="-mr-1" />
         </div>
         {isOpen ? (
           <div className="mt-4 flex flex-wrap gap-2 *:max-sm:flex-1">
-            <Button onPress={() => pay(invoice)}>
-              <HandCoins />
-              Внести оплату
-            </Button>
-            {invoice.status === 'issued' ? (
-              <Button variant="outline" onPress={() => markSent(invoice)}>
-                <Send />
-                Отправлен, ждём оплаты
-              </Button>
-            ) : null}
+            <InvoiceActions invoice={invoice} />
           </div>
         ) : null}
       </div>
-      <div
-        role="progressbar"
-        aria-label="Оплачено"
-        aria-valuenow={Math.round(share)}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="bg-surface-tertiary h-1"
-      >
-        <motion.div
-          className={cx('h-full', isRefunded ? 'bg-refund-tone' : 'bg-accent')}
-          initial={{ width: 0 }}
-          animate={{ width: `${share}%` }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        />
-      </div>
+      <PaidBar invoice={invoice} className="h-1" />
       <dl className="bg-separator grid grid-cols-2 gap-px @xl:grid-cols-4">
         <Fact label={isOpen ? 'Осталось' : isRefunded ? 'Возврат оформлен на' : 'Остаток'}>
           {isOpen || isRefunded ? (
@@ -119,20 +104,6 @@ function Fact({ label, note, children }: { label: string; note?: ReactNode; chil
       {note ? <dd className="text-muted mt-1 text-xs">{note}</dd> : null}
     </div>
   )
-}
-
-/** What was still owed right after each payment, in the order the money came. */
-function balancesAfter(invoice: InvoiceDetail) {
-  const left = new Map<number, string>()
-  let rest = toMinor(invoice.amount)
-  invoice.payments
-    .filter((payment) => !payment.voided_at)
-    .sort((a, b) => a.paid_on.localeCompare(b.paid_on) || a.id - b.id)
-    .forEach((payment) => {
-      rest -= toMinor(payment.amount)
-      left.set(payment.id, fromMinor(rest < 0n ? 0n : rest))
-    })
-  return left
 }
 
 function PaymentRow({
@@ -196,8 +167,7 @@ function PaymentRow({
 }
 
 function Payments({ invoice }: { invoice: InvoiceDetail }) {
-  const { pay } = useActions()
-  const active = invoice.payments.filter((payment) => !payment.voided_at)
+  const active = activePayments(invoice)
   const left = balancesAfter(invoice)
   return (
     <Panel>
@@ -240,78 +210,14 @@ function Payments({ invoice }: { invoice: InvoiceDetail }) {
           </tbody>
         </table>
       ) : (
-        <p className="text-muted px-4 pb-4 text-sm md:px-5">
-          Оплат ещё не было. Можно{' '}
-          <button
-            type="button"
-            className="text-accent cursor-pointer font-medium underline-offset-4 hover:underline"
-            onClick={() => pay(invoice)}
-          >
-            внести часть суммы
-          </button>
-          : остаток и статус пересчитаются сами.
-        </p>
+        <NoPayments />
       )}
     </Panel>
   )
 }
 
-function ClientCard({ invoice }: { invoice: InvoiceDetail }) {
-  const isOwner = useSession().data?.user?.role === 'owner'
-  const client = useClient(invoice.client.id).data
-  const link = 'hover:text-accent transition-colors'
-  return (
-    <Panel>
-      <PanelHeader title="Клиент">
-        <PeekLink
-          kind="client"
-          id={invoice.client.id}
-          className="text-accent text-sm font-medium underline-offset-4 hover:underline"
-        >
-          Открыть
-        </PeekLink>
-      </PanelHeader>
-      <div className="px-4 pb-4 text-sm md:px-5">
-        <p className="font-medium">{invoice.client.name}</p>
-        <ul className="text-neutral-tone mt-1">
-          {invoice.client.contact_person ? (
-            <Contact icon={UserRound}>{invoice.client.contact_person}</Contact>
-          ) : null}
-          {invoice.client.phone ? (
-            <Contact icon={Phone}>
-              <a className={link} href={telHref(invoice.client.phone)}>
-                {invoice.client.phone}
-              </a>
-            </Contact>
-          ) : null}
-          {client?.email ? (
-            <Contact icon={Mail}>
-              <a className={link} href={`mailto:${client.email}`}>
-                {client.email}
-              </a>
-            </Contact>
-          ) : null}
-        </ul>
-        <dl className="border-separator mt-3 grid gap-1.5 border-t pt-3">
-          <Line label="Весь долг клиента">
-            {client ? <Money value={client.outstanding} /> : '…'}
-          </Line>
-          {client && toMinor(client.overdue) > 0n ? (
-            <Line label="Из него просрочено">
-              <Money value={client.overdue} className="text-danger-tone" />
-            </Line>
-          ) : null}
-          {isOwner ? <Line label="Менеджер">{invoice.manager.name}</Line> : null}
-        </dl>
-      </div>
-    </Panel>
-  )
-}
-
-/** The rest of what this client owes, so one call can settle everything. */
 function OtherInvoices({ invoice }: { invoice: InvoiceDetail }) {
-  const open = useInvoices({ client: invoice.client.id, state: 'open', ordering: 'due_on' })
-  const rows = (open.data?.pages[0].results ?? []).filter((row) => row.id !== invoice.id)
+  const rows = useOtherInvoices(invoice)
   if (!rows.length) return null
   return (
     <Panel>
@@ -321,89 +227,57 @@ function OtherInvoices({ invoice }: { invoice: InvoiceDetail }) {
   )
 }
 
-export function Contact({ icon: Icon, children }: { icon: typeof Phone; children: ReactNode }) {
-  return (
-    <li className="flex min-h-7 items-center gap-2 pointer-coarse:min-h-11">
-      <Icon className="text-muted size-4 shrink-0" aria-hidden />
-      <span className="min-w-0">{children}</span>
-    </li>
-  )
-}
+/** The full page. Phones get the summary with tabs, wide screens see everything at once. */
+export function InvoiceView({ id }: { id: number }) {
+  const isWide = useIsWide()
+  const query = useInvoice(id)
+  const invoice = query.data
 
-export function Line({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-right font-medium">{children}</dd>
-    </div>
-  )
-}
-
-function eventDetails(event: InvoiceEvent) {
-  const parts = []
-  if (event.amount) parts.push(formatMoney(event.amount))
-  if (event.from_status && event.from_status !== event.to_status) {
-    parts.push(`${STATUS[event.from_status].label} → ${STATUS[event.to_status].label}`)
+  if (query.error instanceof ApiError && query.error.status === 404) return <NotFoundNote />
+  if (query.isError && !invoice) {
+    return <LoadError error={query.error} retry={() => query.refetch()} />
   }
-  return parts.join(' · ')
-}
-
-function History({ events }: { events: InvoiceEvent[] }) {
-  return (
-    <Panel>
-      <PanelHeader title="История" />
-      <ol className="border-border mt-1 mb-4 ml-5.5 grid gap-3 border-l pr-4 pl-4 md:ml-6.5 md:pr-5">
-        {events.map((event) => {
-          const details = eventDetails(event)
-          return (
-            <li key={event.id} className="relative text-sm">
-              <span
-                aria-hidden
-                className="bg-surface border-accent absolute top-1.5 -left-[1.28rem] size-2 rounded-full border-2"
-              />
-              <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span className="font-medium">{EVENTS[event.kind]}</span>
-                <span className="text-muted text-xs">{formatMoment(event.created_at)}</span>
-              </p>
-              {details ? <p>{details}</p> : null}
-              {event.comment ? <p className="text-neutral-tone">{event.comment}</p> : null}
-              <p className="text-muted text-xs">{event.actor}</p>
-            </li>
-          )
-        })}
-      </ol>
-    </Panel>
-  )
-}
-
-export function InvoiceView({ id, Heading }: { id: number; Heading: HeadingType }) {
-  const invoice = useInvoice(id)
-
-  if (invoice.error instanceof ApiError && invoice.error.status === 404) return <NotFoundNote />
-  if (invoice.isError && !invoice.data) {
-    return <LoadError error={invoice.error} retry={() => invoice.refetch()} />
-  }
-  if (!invoice.data) {
+  if (!invoice) {
     return (
       <Panel>
         <RowsSkeleton />
       </Panel>
     )
   }
+  if (!isWide) {
+    return (
+      <div className="grid grid-cols-1 gap-3">
+        <Panel className="p-4 pt-2">
+          <InvoiceHead invoice={invoice} Heading="h1" />
+          {isOpenInvoice(invoice) ? (
+            <div className="mt-3 flex gap-2 *:flex-1">
+              <InvoiceActions invoice={invoice} />
+            </div>
+          ) : null}
+        </Panel>
+        <CardTabs label="Подробности счёта" tabs={invoiceTabs(invoice)} />
+      </div>
+    )
+  }
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 items-start gap-3 md:gap-4 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
-        <div className="grid min-w-0 grid-cols-1 gap-3 md:gap-4">
-          <Summary invoice={invoice.data} Heading={Heading} />
-          <Payments invoice={invoice.data} />
-          <OtherInvoices invoice={invoice.data} />
+      <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="grid min-w-0 grid-cols-1 gap-4">
+          <Summary invoice={invoice} />
+          <Payments invoice={invoice} />
+          <OtherInvoices invoice={invoice} />
         </div>
-        <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:gap-4 @xl:@max-4xl:grid-cols-2">
-          <ClientCard invoice={invoice.data} />
-          <History events={invoice.data.events} />
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 @xl:@max-4xl:grid-cols-2">
+          <Panel>
+            <PanelHeader title="Клиент" />
+            <ClientFacts invoice={invoice} />
+          </Panel>
+          <Panel>
+            <PanelHeader title="История" />
+            <History events={invoice.events} />
+          </Panel>
         </div>
       </div>
     </div>
   )
 }
-

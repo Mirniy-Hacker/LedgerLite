@@ -271,5 +271,5 @@ class AnalyticsOutput(serializers.Serializer):
     debt = DebtTotalsOutput()
     months = MonthOutput(many=True)
     aging = AgingOutput(many=True)
-    managers = TeamRowOutput(many=True, allow_null=True)
+    managers = TeamRowOutput(many=True, required=False)
     recent_payments = RecentPaymentOutput(many=True)

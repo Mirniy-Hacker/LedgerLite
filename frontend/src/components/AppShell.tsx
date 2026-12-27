@@ -195,7 +195,7 @@ export function AppShell() {
             key={pathname}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="mx-auto w-full max-w-[100rem] min-w-0 flex-1 px-4 pt-[env(safe-area-inset-top)] pb-24 md:px-6 md:pb-8"
+            className="mx-auto w-full max-w-[108rem] min-w-0 flex-1 px-4 pt-[env(safe-area-inset-top)] pb-20 md:px-6 md:pb-4"
           >
             <Outlet />
           </motion.main>

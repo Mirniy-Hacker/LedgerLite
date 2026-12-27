@@ -36,6 +36,9 @@ export function moneyParts(value: string): [whole: string, rest: string] {
 const compact = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 })
 export const formatCompact = (value: number) => compact.format(value)
 
+/** "486,5 тыс." for tight places; the exact figure is always one tap away. */
+export const compactMoney = (value: string) => formatCompact(Number(toMinor(value)) / 100)
+
 export function toMinor(value: string): bigint {
   const [whole, fraction = ''] = value.split('.')
   return BigInt(whole || '0') * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2))

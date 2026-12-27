@@ -9,12 +9,12 @@ for (const role of ['manager', 'owner'] as const) {
     page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
 
     await signIn(page, role)
-    await expect(page.getByText('Динамика оплат')).toBeVisible()
+    await expect(page.getByText(/^Динамика/)).toBeVisible()
     await expect(page.getByText('Менеджеры', { exact: true })).toHaveCount(role === 'owner' ? 1 : 0)
     await expectNoSidewaysScroll(page)
 
     await page.getByRole('link', { name: /^(Задолженности|Долги)$/ }).click()
-    await expect(page.getByText('Клиенты должны')).toBeVisible()
+    await expect(page.getByText('Общий долг')).toBeVisible()
     await expectNoSidewaysScroll(page)
 
     await page.getByRole('button', { name: /Внести оплату по счёту/ }).first().click()
@@ -50,7 +50,18 @@ test('a manager sees only their own part of the owner’s figures', async ({ bro
   await expect(managerPage.getByRole('button', { name: /Все менеджеры/ })).toHaveCount(0)
 
   const figures = (await api(managerPage, 'GET', '/analytics')).body
-  expect(figures.managers).toBeNull()
+  // Not even an empty key hints at the team, and nobody else's name or client is there.
+  expect(figures).not.toHaveProperty('managers')
+  const colleagues = (await api(ownerPage, 'GET', '/analytics')).body.managers
+    .map((row: any) => row.manager)
+    .filter((manager: any) => manager.id !== me)
+  expect(colleagues.length).toBeGreaterThan(0)
+  for (const { id, name } of colleagues) {
+    const answer = await api(managerPage, 'GET', `/analytics?manager=${id}`)
+    expect(answer.body.debt.outstanding).toBe('0.00')
+    expect(answer.body.received.count).toBe(0)
+    expect(JSON.stringify([figures, own, answer.body])).not.toContain(name)
+  }
   expect(figures.debt.outstanding).toBe(own.summary.outstanding)
 
   const foreign = all.clients.find((row: any) => row.manager.id !== me)
