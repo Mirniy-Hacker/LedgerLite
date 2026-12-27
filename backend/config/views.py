@@ -1,13 +1,12 @@
 from django.conf import settings
-from django.db import connection
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_safe
 
 
 @require_safe
 def health(request):
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT 1")
+    """Liveness only. The host probes this constantly; touching the database here
+    would keep a scale-to-zero PostgreSQL awake around the clock."""
     return JsonResponse({"status": "ok"})
 
 

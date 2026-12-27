@@ -148,6 +148,10 @@ REST_FRAMEWORK = {
     "COERCE_DECIMAL_TO_STRING": True,
 }
 
+# On Render, Cloudflare sets this header itself and rejects requests that try to
+# forge it, while the length of X-Forwarded-For there is not guaranteed.
+CLIENT_IP_HEADER = "CF-Connecting-IP" if os.environ.get("RENDER") else ""
+
 # --- Security --------------------------------------------------------------
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"

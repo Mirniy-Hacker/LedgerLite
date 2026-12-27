@@ -1,16 +1,23 @@
 import hashlib
 
+from django.conf import settings
 from rest_framework.throttling import SimpleRateThrottle
 
 
-class LoginIPThrottle(SimpleRateThrottle):
+class ClientIPThrottle(SimpleRateThrottle):
+    def get_ident(self, request):
+        header = settings.CLIENT_IP_HEADER
+        return (header and request.headers.get(header)) or super().get_ident(request)
+
+
+class LoginIPThrottle(ClientIPThrottle):
     scope = "login_ip"
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
-class LoginUsernameThrottle(SimpleRateThrottle):
+class LoginUsernameThrottle(ClientIPThrottle):
     """Limits guessing one account's password. Bound to the address as well, so a
     stranger cannot lock the real user out."""
 
