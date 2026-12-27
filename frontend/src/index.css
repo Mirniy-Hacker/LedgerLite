@@ -1,0 +1,144 @@
+@import 'tailwindcss';
+@import '@heroui/styles';
+@import '@fontsource-variable/onest';
+
+/* The product has one, light theme. Without this HeroUI's `dark:` styles follow the OS. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  color-scheme: light;
+
+  /* Soft neutral base with a hint of green, so white surfaces read as paper. */
+  --background: #f2f4f0;
+  --foreground: #16211e;
+  --surface: #ffffff;
+  --surface-secondary: #f6f8f5;
+  --surface-tertiary: #ebefe9;
+  --overlay: #ffffff;
+  --muted: #586762;
+  --default: #e8ede7;
+  --border: #dbe2db;
+  --separator: #e6ebe5;
+  --field-background: #f3f6f2;
+  --field-border: #d5ddd5;
+  --field-border-width: 1px;
+  --field-shadow: none;
+  --field-placeholder: #75837d;
+
+  /* Evergreen is the brand and also "money received". */
+  --accent: #156b56;
+  --accent-foreground: #ffffff;
+  --success: #1f7a4d;
+  --success-foreground: #ffffff;
+  --warning: #b9770e;
+  --warning-foreground: #ffffff;
+  --danger: #b93a26;
+  --danger-foreground: #ffffff;
+  --focus: #156b56;
+
+  /* Text and fill pairs for statuses, each at least 4.5:1. */
+  --tone-neutral: #4b5a55;
+  --tone-neutral-soft: #e9eee8;
+  --tone-info: #2a5a85;
+  --tone-info-soft: #e4eef6;
+  --tone-warning: #7d4f00;
+  --tone-warning-soft: #faefd8;
+  --tone-success: #17633d;
+  --tone-success-soft: #dff1e6;
+  --tone-danger: #a5301e;
+  --tone-danger-soft: #fbe8e3;
+  --tone-refund: #644a78;
+  --tone-refund-soft: #f0e9f5;
+
+  /* Deep panel with the headline figure, and the aging scale that sits on it:
+     neutral for "not due yet", then one hue that intensifies with neglect. */
+  --panel: #12382f;
+  --panel-raised: #1c473c;
+  --panel-muted: #a9c6bb;
+  --aging-0: #7fa99a;
+  --aging-1: #f6c9a4;
+  --aging-2: #ee9466;
+  --aging-3: #de5b38;
+
+  --radius: 0.6rem;
+}
+
+@theme inline {
+  --font-sans: 'Onest Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-neutral-tone: var(--tone-neutral);
+  --color-neutral-tone-soft: var(--tone-neutral-soft);
+  --color-info-tone: var(--tone-info);
+  --color-info-tone-soft: var(--tone-info-soft);
+  --color-warning-tone: var(--tone-warning);
+  --color-warning-tone-soft: var(--tone-warning-soft);
+  --color-success-tone: var(--tone-success);
+  --color-success-tone-soft: var(--tone-success-soft);
+  --color-danger-tone: var(--tone-danger);
+  --color-danger-tone-soft: var(--tone-danger-soft);
+  --color-refund-tone: var(--tone-refund);
+  --color-refund-tone-soft: var(--tone-refund-soft);
+  --color-panel: var(--panel);
+  --color-panel-raised: var(--panel-raised);
+  --color-panel-muted: var(--panel-muted);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    overflow-wrap: anywhere;
+  }
+
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(a, button):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Fields sit in white sheets: full height for thumbs, 16px text so iOS does not zoom. */
+  .input,
+  .select__trigger,
+  .autocomplete__trigger {
+    @apply min-h-11 w-full min-w-0 items-center text-base md:text-sm;
+  }
+
+  .select__value,
+  .autocomplete__value {
+    @apply self-center;
+  }
+
+  .checkbox__control {
+    @apply size-5 rounded-md border;
+    border-color: #9aa8a1;
+  }
+
+  .input[type='date'] {
+    appearance: none;
+  }
+
+  @media (pointer: coarse) {
+    .button:not(.button--icon-only),
+    .list-box-item,
+    .menu-item {
+      min-height: 2.75rem;
+    }
+
+    .button--icon-only {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

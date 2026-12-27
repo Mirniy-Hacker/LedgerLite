@@ -1,0 +1,10 @@
+{
+  "name": "LedgerLite",
+  "short_name": "LedgerLite",
+  "lang": "ru",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f2f4f0",
+  "theme_color": "#f2f4f0",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

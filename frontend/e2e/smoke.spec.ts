@@ -1,0 +1,58 @@
+/** Read-only checks, safe to run against the public demo. */
+import { expect, test } from '@playwright/test'
+import { api, expectNoSidewaysScroll, signIn } from './helpers'
+
+for (const role of ['manager', 'owner'] as const) {
+  test(`${role}: every screen opens and fits the viewport`, async ({ page }) => {
+    const problems: string[] = []
+    page.on('pageerror', (error) => problems.push(error.message))
+    page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
+
+    await signIn(page, role)
+    await expect(page.getByText('Клиенты должны')).toBeVisible()
+    await expectNoSidewaysScroll(page)
+
+    await page.getByRole('button', { name: /Внести оплату по счёту/ }).first().click()
+    await expect(page.getByLabel('Сумма оплаты')).toBeVisible()
+    await expectNoSidewaysScroll(page)
+    await page.keyboard.press('Escape')
+    await expect(page.getByLabel('Сумма оплаты')).toBeHidden()
+
+    for (const section of ['Счета', 'Клиенты']) {
+      await page.getByRole('link', { name: section, exact: true }).click()
+      await expect(page.getByRole('heading', { name: section, level: 1 })).toBeVisible()
+      await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible()
+      await expectNoSidewaysScroll(page)
+      await page.getByRole('main').getByRole('listitem').first().getByRole('link').click()
+      await expect(page.getByRole('button', { name: 'Назад' })).toBeVisible()
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()
+      await expectNoSidewaysScroll(page)
+    }
+    expect(problems).toEqual([])
+  })
+}
+
+test('a manager sees only their own part of the owner’s figures', async ({ browser }) => {
+  const [managerPage, ownerPage] = await Promise.all([browser.newPage(), browser.newPage()])
+  await Promise.all([signIn(managerPage, 'manager'), signIn(ownerPage, 'owner')])
+
+  const me = (await api(managerPage, 'GET', '/auth/session')).body.user.id
+  const own = (await api(managerPage, 'GET', '/debts')).body
+  const all = (await api(ownerPage, 'GET', '/debts')).body
+  expect(own.clients.every((row: any) => row.manager.id === me)).toBe(true)
+  expect(own.clients.length).toBeLessThan(all.clients.length)
+  await expect(managerPage.getByRole('button', { name: /Все менеджеры/ })).toHaveCount(0)
+
+  const foreign = all.clients.find((row: any) => row.manager.id !== me)
+  const invoiceId = foreign.invoices[0].id
+  expect((await api(managerPage, 'GET', `/invoices/${invoiceId}`)).status).toBe(404)
+  expect((await api(managerPage, 'GET', `/clients/${foreign.client.id}`)).status).toBe(404)
+  await managerPage.goto(`/invoices/${invoiceId}`)
+  await expect(managerPage.getByText('Здесь ничего нет')).toBeVisible()
+})
+
+test('the API is closed without a session', async ({ request }) => {
+  for (const path of ['/clients', '/invoices', '/debts', '/managers']) {
+    expect((await request.get(`/api${path}`)).status()).toBe(401)
+  }
+})

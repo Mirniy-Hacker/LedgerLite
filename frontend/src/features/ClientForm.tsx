@@ -1,0 +1,108 @@
+import { toast } from '@heroui/react'
+import { useState } from 'react'
+import { useManagers, useSaveClient, useSession } from '@/api/queries'
+import type { Client } from '@/api/types'
+import { Choice, Field, FormError, SubmitButton, useFormErrors } from '@/components/fields'
+
+const FIELDS = ['name', 'contact_person', 'phone', 'email', 'note', 'manager']
+
+export function ClientForm({
+  client,
+  onDone,
+}: {
+  client?: Client
+  onDone: (saved: Client) => void
+}) {
+  const isOwner = useSession().data?.user?.role === 'owner'
+  const managers = useManagers(isOwner)
+  const [form, setForm] = useState({
+    name: client?.name ?? '',
+    contact_person: client?.contact_person ?? '',
+    phone: client?.phone ?? '',
+    email: client?.email ?? '',
+    note: client?.note ?? '',
+  })
+  const [manager, setManager] = useState<number | null>(client?.manager.id ?? null)
+  const errors = useFormErrors()
+  const save = useSaveClient(client?.id)
+
+  const bind = (name: keyof typeof form) => ({
+    value: form[name],
+    error: errors.fields[name],
+    onChange: (value: string) => {
+      setForm((previous) => ({ ...previous, [name]: value }))
+      errors.clear(name)
+    },
+  })
+
+  function submit() {
+    const invalid = errors.set({
+      name: !form.name.trim() && 'Введите название или имя',
+      manager: isOwner && !manager && 'Выберите ответственного',
+    })
+    if (invalid || save.isPending) return
+    save.mutate(
+      { ...form, ...(isOwner && manager !== client?.manager.id && { manager: manager! }) },
+      {
+        onSuccess: (saved) => {
+          toast.success(client ? 'Изменения сохранены' : `Клиент «${saved.name}» добавлен`)
+          onDone(saved)
+        },
+        onError: (error) => errors.fromServer(error, FIELDS),
+      },
+    )
+  }
+
+  // A former manager stays visible as the current value but cannot be picked for others.
+  const options = (managers.data ?? [])
+    .filter((item) => item.is_active || item.id === client?.manager.id)
+    .map((item) => ({ id: item.id, label: item.name }))
+
+  return (
+    <form
+      noValidate
+      className="grid grid-cols-1 gap-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        submit()
+      }}
+    >
+      <Field label="Компания или имя" {...bind('name')} maxLength={200} required />
+      <Field label="Контактное лицо" {...bind('contact_person')} maxLength={200} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Телефон" type="tel" {...bind('phone')} maxLength={40} placeholder="+380" />
+        <Field label="Почта" type="email" {...bind('email')} />
+      </div>
+      {isOwner ? (
+        <div className="grid grid-cols-1 gap-1.5">
+          <Choice
+            label="Ответственный менеджер"
+            value={manager}
+            onChange={(value) => {
+              setManager(value)
+              errors.clear('manager')
+            }}
+            options={options}
+            error={errors.fields.manager}
+          />
+          {client && manager !== client.manager.id ? (
+            <p className="text-warning-tone text-sm">
+              Вместе с клиентом перейдут все его счета и оплаты.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <Field
+        label="Заметка"
+        {...bind('note')}
+        maxLength={2000}
+        multiline
+        placeholder="Например, как и когда клиент обычно платит"
+      />
+      <FormError>{errors.general}</FormError>
+      <SubmitButton isPending={save.isPending}>
+        {client ? 'Сохранить' : 'Добавить клиента'}
+      </SubmitButton>
+    </form>
+  )
+}
